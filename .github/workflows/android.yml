@@ -29,14 +29,14 @@ jobs:
           chmod 600 "$HOME/.android/debug.keystore"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           cmdline-tools-version: "latest"
           accept-android-sdk-licenses: true
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
 
@@ -65,7 +65,7 @@ jobs:
           ls -lh "$APK"
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: FERIVERBIT-v1.5-camera-debug
           path: app/build/outputs/apk/debug/app-debug.apk
