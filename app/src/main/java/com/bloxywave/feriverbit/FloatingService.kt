@@ -271,8 +271,14 @@ class FloatingService : Service() {
         if (expanded || animating) return
         expanded = true
         animating = true
-        val content = view.getChildAt(1)
-        content.visibility = View.VISIBLE
+        // Rebuild the expanded content each time so changes made in the app apply immediately.
+        view.removeViewAt(1)
+        val content = expandedPanel().apply {
+            alpha = 0f
+            visibility = View.VISIBLE
+            setOnTouchListener { _, event -> handleGesture(event) }
+        }
+        view.addView(content, FrameLayout.LayoutParams(-1, -1))
         val startWidth = params.width
         val startHeight = params.height
         val startX = params.x
