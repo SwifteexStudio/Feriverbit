@@ -211,6 +211,7 @@ class FloatingService : Service() {
             box.addView(open,LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(12)})
         }
         if(!brand&&!live&&!clockOn&&!weatherOn&&!visualOn&&!statusOn&&!openOn)box.addView(label("EMPTY ISLAND",11,true))
+        box.setOnTouchListener { _, event -> handleGesture(event); false }
         scroll.addView(box)
         return scroll
     }
