@@ -8,11 +8,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.bloxywave.feriverbit.island"
+        // Fresh install identity avoids update/signature conflicts with older FERIVERBIT packages.
+        applicationId = "com.bloxywave.feriverbit.camera"
         minSdk = 23
         targetSdk = 32
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     buildTypes {
