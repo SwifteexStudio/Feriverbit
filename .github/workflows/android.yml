@@ -11,7 +11,9 @@ permissions:
 jobs:
   build:
     name: Build and verify Android APK
-    runs-on: ubuntu-latest
+    # The Android emulator action is more reliable on the GitHub-hosted
+    # Ubuntu 24.04 image than the rolling ubuntu-latest image.
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v5
