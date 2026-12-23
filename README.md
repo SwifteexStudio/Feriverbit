@@ -27,12 +27,14 @@ Every GitHub Actions build verifies the APK signature and package metadata, then
 
 1. Open the repository's **Actions** tab.
 2. Open the latest successful **FERIVERBIT Android Build** run.
-3. Under **Artifacts**, download **FERIVERBIT-v1.1-debug**.
+3. Under **Artifacts**, download **FERIVERBIT-v1.4-island-debug**.
 4. Extract the ZIP file.
 5. Install the extracted `app-debug.apk`, not the ZIP.
 
 Package: `com.bloxywave.feriverbit.island`
 
 Minimum Android version: Android 6.0 (API 23).
+
+Build version: 1.4 (version code 5). The APK uses a stable CI debug signing key and a dedicated camera-island application ID.
 
 The camera-island edition intentionally has a separate package ID from the original FERIVERBIT app, so both can coexist. If Android still reports **App not installed**, do not uninstall either app yet. The emulator install check in Actions will establish whether the APK itself is installable; a failure limited to the phone can then be diagnosed using its exact Android package-installer error.
