@@ -8,11 +8,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.bloxywave.feriverbit.island"
+        applicationId = "com.bloxywave.feriverbit"
         minSdk = 23
         targetSdk = 32
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     buildTypes {
