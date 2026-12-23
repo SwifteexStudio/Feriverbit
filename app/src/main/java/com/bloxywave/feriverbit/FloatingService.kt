@@ -6,10 +6,15 @@ import android.animation.ValueAnimator
 import android.app.*
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Path
+import android.graphics.drawable.Drawable
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -20,6 +25,12 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.TextClock
+import android.widget.ScrollView
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URLEncoder
+import java.net.URL
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -31,6 +42,11 @@ class FloatingService : Service() {
     private var animating = false
     private var downX = 0f
     private var downY = 0f
+    private var lastTapAt = 0L
+    private var lastTapX = 0f
+    private var lastTapY = 0f
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var weatherGeneration = 0
     private var slop = 8
     private var collapsedWidth = 0
     private var collapsedHeight = 0
@@ -103,27 +119,40 @@ class FloatingService : Service() {
 
     private fun handleGesture(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = event.rawX
-                downY = event.rawY
-                return true
-            }
+            MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; return true }
             MotionEvent.ACTION_UP -> {
-                val dx = event.rawX - downX
-                val dy = event.rawY - downY
-                if (dy < -dp(28) && abs(dy) > abs(dx)) {
-                    // A single upward swipe hides the overlay completely.
-                    stopSelf()
-                } else if (dy > dp(28) && abs(dy) > abs(dx)) {
-                    if (!expanded) expand()
-                } else if (abs(dx) < slop && abs(dy) < slop) {
-                    if (expanded) collapse() else expand()
-                }
+                val dx=event.rawX-downX
+                val dy=event.rawY-downY
+                if(dy < -dp(24) && abs(dy)>abs(dx)*1.15f){ stopSelf(); return true }
+                val now=SystemClock.uptimeMillis()
+                val tap=abs(dx)<slop*2 && abs(dy)<slop*2
+                if(tap){
+                    val twice=now-lastTapAt<420 && abs(event.rawX-lastTapX)<dp(64) && abs(event.rawY-lastTapY)<dp(64)
+                    if(twice){lastTapAt=0L;if(expanded)collapse() else expand()}
+                    else{lastTapAt=now;lastTapX=event.rawX;lastTapY=event.rawY}
+                }else lastTapAt=0L
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> return true
+            MotionEvent.ACTION_CANCEL -> {lastTapAt=0L;return true}
         }
         return true
+    }
+
+    private fun curvedCameraShape(): Drawable = object : Drawable() {
+        private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply{color=Color.BLACK;style=android.graphics.Paint.Style.FILL}
+        override fun draw(canvas:android.graphics.Canvas){
+            val w=bounds.width().toFloat();val h=bounds.height().toFloat();val r=h*.48f
+            val path=Path().apply{
+                moveTo(0f,0f);lineTo(w,0f);lineTo(w,h-r)
+                cubicTo(w,h-r*.35f,w-r*.35f,h,w-r,h)
+                lineTo(r,h);cubicTo(r*.35f,h,0f,h-r*.35f,0f,h-r);close()
+            }
+            canvas.drawPath(path,paint)
+        }
+        override fun setAlpha(alpha:Int){paint.alpha=alpha}
+        override fun setColorFilter(filter:android.graphics.ColorFilter?){paint.colorFilter=filter}
+        @Deprecated("Deprecated in Android")
+        override fun getOpacity():Int=android.graphics.PixelFormat.TRANSLUCENT
     }
 
     // Returns width, height, x and y for an island fitted around the actual display cutout.
@@ -133,117 +162,90 @@ class FloatingService : Service() {
             val cutout = wm.currentWindowMetrics.windowInsets.displayCutout
             val rect = cutout?.boundingRects?.maxByOrNull { it.width() * it.height() }
             if (rect != null && rect.width() > 0 && rect.height() > 0) {
-                val width = max(dp(72), rect.width() + dp(28))
-                val height = max(dp(34), rect.height() + dp(12))
+                val width = max(dp(92), rect.width() + dp(48))
+                val height = max(dp(42), rect.height() + dp(22))
                 val x = max(0, rect.centerX() - width / 2)
                 val y = max(0, rect.top - dp(6))
                 return intArrayOf(width, height, x, y)
             }
         } catch (_: Exception) { }
         val width = dp(154)
-        val height = dp(44)
-        return intArrayOf(width, height, max(0, (screenWidth - width) / 2), dp(8))
+        val height = dp(48)
+        return intArrayOf(width, height, max(0, (screenWidth - width) / 2), 0)
     }
 
     private fun expandedPanel(): View {
-        val prefs = getSharedPreferences("feriverbit_settings", MODE_PRIVATE)
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(17), dp(20), dp(16))
-            background = pill()
-        }
-        val showBrand = prefs.getBoolean("show_brand", true)
-        val showLive = prefs.getBoolean("show_live", true)
-        val showVisual = prefs.getBoolean("show_visual", true)
-        val showStatus = prefs.getBoolean("show_status", true)
-        val showOpenApp = prefs.getBoolean("show_open_app", true)
-
-        if (showBrand || showLive) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            if (showBrand) {
-                val heading = TextView(this).apply {
-                    text = "FERIVERBIT"
-                    textSize = 16f
-                    letterSpacing = .08f
-                    setTextColor(Color.WHITE)
-                    typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                }
-                row.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
-            } else {
-                row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            }
-            if (showLive) {
-                row.addView(TextView(this).apply {
-                    text = "● LIVE"
-                    textSize = 9f
-                    letterSpacing = .08f
-                    setTextColor(Color.WHITE)
-                })
-            }
+        val prefs=getSharedPreferences("feriverbit_settings",MODE_PRIVATE)
+        val scroll=ScrollView(this).apply{isFillViewport=true;clipToPadding=false}
+        val box=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(16),dp(20),dp(16));background=GradientDrawable().apply{setColor(Color.BLACK);cornerRadius=dp(28).toFloat();setStroke(dp(1),0xFF777777.toInt())}}
+        val brand=prefs.getBoolean("show_brand",true)
+        val live=prefs.getBoolean("show_live",false)
+        val clockOn=prefs.getBoolean("show_clock",true)
+        val weatherOn=prefs.getBoolean("show_weather",false)
+        val visualOn=prefs.getBoolean("show_visual",false)
+        val statusOn=prefs.getBoolean("show_status",false)
+        val openOn=prefs.getBoolean("show_open_app",true)
+        if(brand||live){
+            val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+            if(brand)row.addView(label("FERIVERBIT",15,true),LinearLayout.LayoutParams(0,-2,1f))
+            if(live)row.addView(label("● LIVE",9,true))
             box.addView(row)
         }
-
-        if (showStatus) {
-            box.addView(TextView(this).apply {
-                text = "YOUR SPACE, ONE GESTURE AWAY"
-                textSize = 9f
-                letterSpacing = .12f
-                setTextColor(0xFFCCCCCC.toInt())
-                setPadding(0, dp(5), 0, dp(13))
-            })
+        if(clockOn){
+            val clock=TextClock(this).apply{format12Hour="h:mm:ss a";format24Hour="HH:mm:ss";textSize=30f;setTextColor(Color.WHITE);typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL);setPadding(0,dp(8),0,dp(2))}
+            box.addView(clock)
+            box.addView(label(android.text.format.DateFormat.format("EEEE, d MMMM",System.currentTimeMillis()).toString(),11,false))
         }
-
-        if (showVisual) {
-            val visual = FrameLayout(this).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.BLACK)
-                    cornerRadius = dp(17).toFloat()
-                    setStroke(dp(1), 0xFF777777.toInt())
-                }
-            }
-            val star = TextView(this).apply {
-                text = "✦"
-                textSize = 34f
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-            }
-            visual.addView(star, FrameLayout.LayoutParams(-1, dp(76)))
-            box.addView(visual, LinearLayout.LayoutParams(-1, dp(76)))
-            star.animate().translationY(-dp(5).toFloat()).alpha(.72f).setDuration(1100)
-                .withEndAction {
-                    star.animate().translationY(0f).alpha(1f).setDuration(1100).start()
-                }.start()
+        if(weatherOn){
+            val city=prefs.getString("weather_city","Dhaka")?:"Dhaka"
+            val weatherLine=label("Loading weather for "+city+"…",14,false)
+            weatherLine.setPadding(0,dp(12),0,dp(8));box.addView(weatherLine);loadWeather(city,weatherLine)
         }
-
-        if (showOpenApp) {
-            val open = chip("OPEN APP")
-            open.setOnClickListener {
-                val intent = packageManager.getLaunchIntentForPackage(packageName)
-                intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (intent != null) startActivity(intent)
-            }
-            val buttonRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            buttonRow.addView(open, LinearLayout.LayoutParams(-1, dp(42)))
-            box.addView(buttonRow, LinearLayout.LayoutParams(-1, dp(42)).apply {
-                topMargin = dp(12)
-            })
+        if(statusOn)box.addView(label("YOUR SPACE, ONE GESTURE AWAY",9,false).apply{setPadding(0,dp(10),0,dp(8))})
+        if(visualOn){
+            val visual=TextView(this).apply{text="✦";textSize=28f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);background=GradientDrawable().apply{setColor(Color.BLACK);cornerRadius=dp(16).toFloat();setStroke(dp(1),0xFF777777.toInt())}}
+            box.addView(visual,LinearLayout.LayoutParams(-1,dp(54)).apply{topMargin=dp(8)})
         }
-
-        if (!showBrand && !showLive && !showVisual && !showStatus && !showOpenApp) {
-            box.addView(TextView(this).apply {
-                text = "EMPTY ISLAND"
-                textSize = 11f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-            }, LinearLayout.LayoutParams(-1, dp(40)))
+        if(openOn){
+            val open=TextView(this).apply{text="OPEN APP";gravity=Gravity.CENTER;textSize=11f;setTextColor(Color.BLACK);background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(12).toFloat()};setOnClickListener{val i=packageManager.getLaunchIntentForPackage(packageName);i?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);if(i!=null)startActivity(i)}}
+            box.addView(open,LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(12)})
         }
-        return box
+        if(!brand&&!live&&!clockOn&&!weatherOn&&!visualOn&&!statusOn&&!openOn)box.addView(label("EMPTY ISLAND",11,true))
+        scroll.addView(box)
+        return scroll
+    }
+
+    private fun label(value:String,size:Int,bold:Boolean)=TextView(this).apply{text=value;textSize=size.toFloat();setTextColor(Color.WHITE);if(bold)typeface=Typeface.create("sans-serif-medium",Typeface.BOLD)}
+
+    private fun loadWeather(city:String,target:TextView){
+        val generation=++weatherGeneration
+        Thread{
+            var result="Weather unavailable. Check internet or city name."
+            try{
+                val encoded=URLEncoder.encode(city,"UTF-8")
+                val geo=getJson("https://geocoding-api.open-meteo.com/v1/search?name="+encoded+"&count=1&language=en&format=json")
+                val place=geo.optJSONArray("results")?.optJSONObject(0)
+                if(place!=null){
+                    val lat=place.getDouble("latitude");val lon=place.getDouble("longitude")
+                    val weather=getJson("https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,weather_code&timezone=auto")
+                    val current=weather.optJSONObject("current")
+                    if(current!=null)result=weatherDescription(current.optInt("weather_code",-1))+"  •  "+current.optDouble("temperature_2m").toInt()+"°C  •  "+place.optString("name",city)
+                }else result="City not found: "+city
+            }catch(_:Exception){}
+            mainHandler.post{if(generation==weatherGeneration&&target.isAttachedToWindow)target.text=result}
+        }.start()
+    }
+
+    private fun getJson(address:String):JSONObject{
+        val c=URL(address).openConnection() as HttpURLConnection
+        c.connectTimeout=8000;c.readTimeout=8000;c.setRequestProperty("User-Agent","FERIVERBIT-Android")
+        return try{JSONObject(c.inputStream.bufferedReader().use{it.readText()})}finally{c.disconnect()}
+    }
+
+    private fun weatherDescription(code:Int):String=when(code){
+        0->"Clear sky";1,2->"Mostly clear";3->"Cloudy";45,48->"Fog";51,53,55->"Drizzle"
+        61,63,65->"Rain";71,73,75->"Snow";80,81,82->"Rain showers";95,96,99->"Thunderstorm"
+        else->"Current weather"
     }
 
     private fun chip(value: String) = TextView(this).apply {
@@ -359,8 +361,9 @@ class FloatingService : Service() {
             Notification.Builder(this)
         }
         builder.setContentTitle("FERIVERBIT island is active")
-            .setContentText("Swipe up on the island to hide it.")
+            .setContentText("Double-tap to pop open. Swipe up to hide.")
             .setOngoing(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
         if (pendingIntent != null) builder.setContentIntent(pendingIntent)
         return builder.build()
@@ -372,12 +375,13 @@ class FloatingService : Service() {
                 "feriverbit_island",
                 "FERIVERBIT camera island",
                 NotificationManager.IMPORTANCE_LOW
-            )
+            ).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
 
     override fun onDestroy() {
+        weatherGeneration++
         island?.let { try { wm.removeView(it) } catch (_: Exception) { } }
         island = null
         lp = null
