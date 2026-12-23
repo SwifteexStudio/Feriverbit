@@ -40,3 +40,14 @@ Build version: 1.5 (version code 6). The APK uses a stable CI debug signing key 
 The camera-island edition uses a fresh package ID, separate from both the original FERIVERBIT app and previous camera-island builds. This prevents Android from treating it as an update to an older installation that may have a different signing certificate. Existing apps are left installed.
 
 If Android still reports **App not installed** on a clean install, the device's exact package-installer error is needed to distinguish an OEM installer restriction from an APK issue. The GitHub Actions emulator test checks the APK independently on Android 13.
+
+
+## Diagnose installation failures on a real phone (Windows)
+
+If Android only displays **App not installed**, connect the phone with USB debugging enabled and authorize the computer. Install Android SDK Platform-Tools on Windows, then run this from the repository folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\diagnose-install.ps1 "C:\Path\To\app-debug.apk"
+```
+
+The script reports the phone's Android version and supported CPU ABIs, checks whether the FERIVERBIT package already exists, and attempts a normal update install with `adb install -r`. It does **not** uninstall the app or intentionally erase app data. Copy the complete output, especially any `INSTALL_FAILED_...` line, when reporting an installation problem.
