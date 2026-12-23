@@ -23,6 +23,6 @@ APK output: app/build/outputs/apk/debug/app-debug.apk
 
 ## Install
 
-Download the latest successful GitHub Actions artifact named FERIVERBIT-v1.0-debug, extract the ZIP, then install app-debug.apk. If Android rejects an update because an older build used a different signing key, uninstall the older app first. This removes its local app data.
+Download the latest successful GitHub Actions artifact named FERIVERBIT-v1.1-debug, extract the ZIP, then install app-debug.apk. If Android rejects an update because an older build used a different signing key, uninstall the older app first. This removes its local app data.
 
-Package: com.bloxywave.feriverbit
+Package: com.bloxywave.feriverbit.island
