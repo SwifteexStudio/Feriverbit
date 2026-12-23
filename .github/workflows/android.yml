@@ -22,6 +22,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Restore stable debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          base64 --decode ci/debug.keystore.b64 > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
