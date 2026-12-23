@@ -41,7 +41,7 @@ class FloatingService:Service(){
   val panel=expandedPanel();panel.alpha=0f;panel.visibility=View.GONE;root.addView(panel,FrameLayout.LayoutParams(-1,-1))
   val params=WindowManager.LayoutParams(dp(154),dp(44),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,android.graphics.PixelFormat.TRANSLUCENT).apply{
    gravity=Gravity.TOP or Gravity.CENTER_HORIZONTAL;y=cameraTop()
-   if(Build.VERSION.SDK_INT>=28)layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+   if(Build.VERSION.SDK_INT>=30)layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else if(Build.VERSION.SDK_INT>=28)layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
   }
   root.setOnTouchListener{_,e->when(e.actionMasked){
    MotionEvent.ACTION_DOWN->{downX=e.rawX;downY=e.rawY;true}
