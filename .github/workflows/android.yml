@@ -39,8 +39,16 @@ jobs:
             exit 1
           fi
           echo "Using SDK manager: $SDKMANAGER"
+          set +o pipefail
           yes | "$SDKMANAGER" --licenses
+          set -o pipefail
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Verify Android SDK
+        run: |
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+          echo "Android SDK 35 and Build Tools 35.0.0 are ready."
 
       - name: Build APK
         run: gradle :app:assembleDebug --stacktrace
