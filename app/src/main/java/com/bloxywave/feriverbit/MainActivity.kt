@@ -2,6 +2,7 @@ package com.bloxywave.feriverbit
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ComponentName
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
