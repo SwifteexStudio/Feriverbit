@@ -42,13 +42,14 @@ class FloatingService : Service() {
     private var lp: WindowManager.LayoutParams? = null
     private var expanded = false
     private var animating = false
+    private var assistantMode = false
     private var downX = 0f
     private var downY = 0f
     private var longPressTriggered = false
     private val longPressAction = Runnable {
         longPressTriggered = true
-        val intent = Intent(this, KrixAIActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(intent)
+        assistantMode = true
+        if (expanded) replaceExpandedContent() else expand()
     }
     private var lastTapAt = 0L
     private var lastTapX = 0f
@@ -277,6 +278,12 @@ class FloatingService : Service() {
     }
 
     private fun expandedPanel(): View {
+        if (assistantMode) {
+            return KrixAssistantPanel(this) {
+                assistantMode = false
+                replaceExpandedContent()
+            }
+        }
         val prefs = getSharedPreferences("feriverbit_settings", MODE_PRIVATE)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -326,6 +333,30 @@ class FloatingService : Service() {
         header.addView(liveTag)
         box.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
 
+        val assistantCard = panelCard()
+        assistantCard.addView(label("KrixAI assistant", 14, true))
+        assistantCard.addView(label("Hold the island or open KrixAI here to chat.", 11, false).apply {
+            setTextColor(0xFF9BA3B4.toInt())
+            setPadding(0, dp(4), 0, dp(8))
+        })
+        val openAssistant = TextView(this).apply {
+            text = "✦  Ask KrixAI"
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF101522.toInt())
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFFD4DCFF.toInt(), 0xFF8FA2FF.toInt())).apply {
+                cornerRadius = dp(14).toFloat()
+            }
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            setOnClickListener {
+                assistantMode = true
+                replaceExpandedContent()
+            }
+        }
+        assistantCard.addView(openAssistant, LinearLayout.LayoutParams(-1, -2))
+        box.addView(assistantCard, panelMargin())
+
         mediaSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(mediaSlot, LinearLayout.LayoutParams(-1, -2))
         refreshMediaCard()
@@ -348,6 +379,23 @@ class FloatingService : Service() {
         // Do not make the content container clickable: it would steal taps from controls.
         scroll.addView(box)
         return scroll
+    }
+
+    private fun replaceExpandedContent() {
+        val view = island ?: return
+        if (!expanded || animating || view.childCount < 2) return
+        view.removeViewAt(1)
+        val content = expandedPanel().apply {
+            alpha = 1f
+            visibility = View.VISIBLE
+        }
+        view.addView(content, FrameLayout.LayoutParams(-1, -1))
+        val params = lp ?: return
+        params.height = if (assistantMode) {
+            minOf(dp(560), (resources.displayMetrics.heightPixels - dp(88)).coerceAtLeast(dp(320)))
+        } else dp(300)
+        params.y = dp(8)
+        try { wm.updateViewLayout(view, params) } catch (_: Exception) { }
     }
 
     private fun panelCard() = LinearLayout(this).apply {
@@ -530,7 +578,9 @@ class FloatingService : Service() {
         val startX = params.x
         val startY = params.y
         val endWidth = (screenWidthPx() - dp(28)).coerceAtLeast(dp(240))
-        val endHeight = dp(300)
+        val endHeight = if (assistantMode) {
+            minOf(dp(560), (resources.displayMetrics.heightPixels - dp(88)).coerceAtLeast(dp(320)))
+        } else dp(300)
         val endX = ((screenWidthPx() - endWidth) / 2).coerceAtLeast(0)
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 360
@@ -585,6 +635,7 @@ class FloatingService : Service() {
                     view.clipToOutline = false
                     view.setOnTouchListener { _, event -> handleGesture(event) }
                     expanded = false
+                    assistantMode = false
                     animating = false
                 }
             })
