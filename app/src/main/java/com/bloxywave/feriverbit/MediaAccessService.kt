@@ -11,11 +11,18 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 
 class MediaAccessService : NotificationListenerService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var manager: MediaSessionManager? = null
     private var active: MediaController? = null
+    private val ticker = object : Runnable {
+        override fun run() {
+            publish()
+            if (active?.playbackState?.state == PlaybackState.STATE_PLAYING) mainHandler.postDelayed(this, 1000L)
+        }
+    }
     private val refreshReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: Intent?) { refreshSessions() }
     }
@@ -32,10 +39,12 @@ class MediaAccessService : NotificationListenerService() {
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(refreshReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(refreshReceiver, filter)
         refreshSessions()
+        mainHandler.post(ticker)
         manager?.addOnActiveSessionsChangedListener({ refreshSessions() }, ComponentName(this, MediaAccessService::class.java), mainHandler)
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(ticker)
         try { unregisterReceiver(refreshReceiver) } catch (_: Exception) { }
         active?.unregisterCallback(callback)
         super.onDestroy()
@@ -82,6 +91,9 @@ class MediaAccessService : NotificationListenerService() {
         val art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val position = if (state?.state == PlaybackState.STATE_PLAYING && state.lastPositionUpdateTime > 0L)
+            state.position + (SystemClock.elapsedRealtime() - state.lastPositionUpdateTime).coerceAtLeast(0L)
+        else state?.position ?: 0L
         val intent = Intent(ACTION_MEDIA_UPDATE).setPackage(packageName).apply {
             putExtra("available", true)
             putExtra("package", controller.packageName)
@@ -91,7 +103,7 @@ class MediaAccessService : NotificationListenerService() {
                 ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: "Unknown artist")
             putExtra("album", metadata.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
             putExtra("duration", metadata.getLong(MediaMetadata.METADATA_KEY_DURATION))
-            putExtra("position", state?.position ?: 0L)
+            putExtra("position", position)
             putExtra("playing", state?.state == PlaybackState.STATE_PLAYING)
             if (art != null) putExtra("artwork", art)
         }
