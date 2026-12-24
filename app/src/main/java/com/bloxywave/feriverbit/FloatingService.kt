@@ -279,6 +279,7 @@ class FloatingService : Service() {
 
     private fun expandedPanel(): View {
         if (assistantMode) {
+            mediaSlot = null
             return KrixAssistantPanel(this) {
                 assistantMode = false
                 replaceExpandedContent()
@@ -392,8 +393,13 @@ class FloatingService : Service() {
         view.addView(content, FrameLayout.LayoutParams(-1, -1))
         val params = lp ?: return
         params.height = if (assistantMode) {
-            minOf(dp(560), (resources.displayMetrics.heightPixels - dp(88)).coerceAtLeast(dp(320)))
+            minOf(dp(560), (resources.displayMetrics.heightPixels - dp(88)).coerceAtLeast(dp(220)))
         } else dp(300)
+        params.flags = if (assistantMode) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
         params.y = dp(8)
         try { wm.updateViewLayout(view, params) } catch (_: Exception) { }
     }
@@ -552,6 +558,9 @@ class FloatingService : Service() {
         val view = island ?: return
         val params = lp ?: return
         if (expanded || animating) return
+        if (assistantMode) {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        }
         expanded = true
         view.background = panelShape()
         view.clipToOutline = true
@@ -579,7 +588,7 @@ class FloatingService : Service() {
         val startY = params.y
         val endWidth = (screenWidthPx() - dp(28)).coerceAtLeast(dp(240))
         val endHeight = if (assistantMode) {
-            minOf(dp(560), (resources.displayMetrics.heightPixels - dp(88)).coerceAtLeast(dp(320)))
+            minOf(dp(560), (resources.displayMetrics.heightPixels - dp(88)).coerceAtLeast(dp(220)))
         } else dp(300)
         val endX = ((screenWidthPx() - endWidth) / 2).coerceAtLeast(0)
         ValueAnimator.ofFloat(0f, 1f).apply {
@@ -634,6 +643,7 @@ class FloatingService : Service() {
                     view.background = android.graphics.drawable.InsetDrawable(curvedCameraShape(), pad, 0, pad, pad)
                     view.clipToOutline = false
                     view.setOnTouchListener { _, event -> handleGesture(event) }
+                    params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     expanded = false
                     assistantMode = false
                     animating = false
