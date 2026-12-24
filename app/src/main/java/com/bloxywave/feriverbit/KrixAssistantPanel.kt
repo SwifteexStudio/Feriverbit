@@ -1,12 +1,17 @@
 package com.bloxywave.feriverbit
 
+import android.app.AlertDialog
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
+import android.util.Base64
 import android.view.Gravity
+import android.view.WindowManager
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -37,7 +42,14 @@ class KrixAssistantPanel(
     private lateinit var chatScroll: ScrollView
     private lateinit var input: EditText
     private lateinit var send: TextView
+    private lateinit var screenButton: TextView
     private var requestInFlight = false
+    private var receiverRegistered = false
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ScreenCaptureService.ACTION_STATE) updateScreenButton()
+        }
+    }
 
     init {
         orientation = VERTICAL
@@ -49,6 +61,29 @@ class KrixAssistantPanel(
         }
         buildUi()
         addMessage("KrixAI", "I'm here. What can I help you with?", false)
+        updateScreenButton()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!receiverRegistered) {
+            val filter = IntentFilter(ScreenCaptureService.ACTION_STATE)
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                context.registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                context.registerReceiver(screenReceiver, filter)
+            }
+            receiverRegistered = true
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        if (receiverRegistered) {
+            try { context.unregisterReceiver(screenReceiver) } catch (_: Exception) { }
+            receiverRegistered = false
+        }
+        super.onDetachedFromWindow()
     }
 
     private fun buildUi() {
@@ -114,6 +149,18 @@ class KrixAssistantPanel(
         chatScroll.addView(transcript)
         addView(chatScroll, LayoutParams(-1, 0, 1f))
 
+        val toolsRow = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        screenButton = actionButton("◉  Share screen") { toggleScreenCapture() }
+        toolsRow.addView(screenButton, LayoutParams(0, dp(38), 1f))
+        val controlButton = actionButton("⌁  Screen control") {
+            context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        toolsRow.addView(controlButton, LayoutParams(0, dp(38), 1f).apply { leftMargin = dp(8) })
+        addView(toolsRow, LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+
         val quick = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -157,6 +204,31 @@ class KrixAssistantPanel(
         addView(composer, LayoutParams(-1, -2))
     }
 
+    private fun actionButton(value: String, action: () -> Unit) = TextView(context).apply {
+        text = value
+        textSize = 10f
+        gravity = Gravity.CENTER
+        setTextColor(ink)
+        setPadding(dp(5), dp(7), dp(5), dp(7))
+        background = rounded(0xFF20283C.toInt(), 0xFF343E57.toInt(), 14)
+        setOnClickListener { action() }
+    }
+
+    private fun toggleScreenCapture() {
+        if (ScreenCaptureService.isActive) {
+            context.startService(Intent(context, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
+            updateScreenButton()
+        } else {
+            context.startActivity(Intent(context, KrixCapturePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private fun updateScreenButton() {
+        if (::screenButton.isInitialized) {
+            screenButton.text = if (ScreenCaptureService.isActive) "Stop screen sharing" else "◉  Share screen"
+        }
+    }
+
     private fun chip(value: String) = TextView(context).apply {
         text = value
         textSize = 10f
@@ -183,9 +255,13 @@ class KrixAssistantPanel(
         val pending = addMessage("KrixAI", "Thinking…", false)
 
         thread {
+            var actions: org.json.JSONArray? = null
             val answer = try {
+                val frame = ScreenCaptureService.latestJpeg
                 val payload = JSONObject().put("message", prompt)
-                val connection = (URL(BACKEND_URL + "/api/krix/chat").openConnection() as HttpURLConnection).apply {
+                val endpoint = if (frame != null) "/api/krix/vision" else "/api/krix/chat"
+                if (frame != null) payload.put("image", Base64.encodeToString(frame, Base64.NO_WRAP))
+                val connection = (URL(BACKEND_URL + endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15000
                     readTimeout = 45000
@@ -201,16 +277,54 @@ class KrixAssistantPanel(
                 if (statusCode !in 200..299) {
                     throw IllegalStateException(json.optString("error", "Request failed (HTTP $statusCode)"))
                 }
+                actions = json.optJSONArray("actions")
                 json.optString("text", "I didn't receive a response.")
             } catch (error: Exception) {
                 "Connection error: ${error.message ?: "Unknown error"}. Check the KrixAI backend."
             }
             mainHandler.post {
+                actions?.let { executeActions(it) }
                 if (pending.parent === transcript) transcript.removeView(pending)
                 addMessage("KrixAI", answer, false)
                 requestInFlight = false
                 send.isEnabled = true
                 send.alpha = 1f
+            }
+        }
+    }
+
+    private fun executeActions(actions: org.json.JSONArray) {
+        val service = KrixAccessibilityService.active
+        if (service == null) {
+            addMessage("KrixAI", "Screen interaction is off. Enable the KrixAI Accessibility Service in Android settings first.", false)
+            return
+        }
+        for (i in 0 until actions.length()) {
+            val action = actions.optJSONObject(i) ?: continue
+            val args = action.optJSONObject("args") ?: JSONObject()
+            when (action.optString("name")) {
+                "tap" -> service.tap(args.optDouble("x").toFloat(), args.optDouble("y").toFloat())
+                "swipe" -> service.swipe(
+                    args.optDouble("x1").toFloat(), args.optDouble("y1").toFloat(),
+                    args.optDouble("x2").toFloat(), args.optDouble("y2").toFloat(),
+                    args.optLong("duration_ms", 350L)
+                )
+                "scroll" -> service.scroll(args.optString("direction", "down"))
+                "type_text" -> {
+                    val value = args.optString("text").take(2000)
+                    val dialog = AlertDialog.Builder(context)
+                        .setTitle("KrixAI wants to enter text")
+                        .setMessage("Enter this into the currently focused field?\\n\\n$value")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Enter") { _, _ ->
+                            if (!service.typeText(value)) {
+                                Toast.makeText(context, "No editable text field is focused", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .create()
+                    dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+                    dialog.show()
+                }
             }
         }
     }
