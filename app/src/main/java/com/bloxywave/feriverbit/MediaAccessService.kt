@@ -32,6 +32,7 @@ class MediaAccessService : NotificationListenerService() {
     override fun onListenerDisconnected() {
         active?.unregisterCallback(callback)
         active = null
+        current = null
         publishEmpty()
         super.onListenerDisconnected()
     }
@@ -47,6 +48,7 @@ class MediaAccessService : NotificationListenerService() {
             if (chosen?.sessionToken != active?.sessionToken) {
                 active?.unregisterCallback(callback)
                 active = chosen
+                current = chosen
                 active?.registerCallback(callback)
             }
             publish()
@@ -85,6 +87,7 @@ class MediaAccessService : NotificationListenerService() {
     }
 
     private fun publishEmpty() {
+        current = null
         sendBroadcast(Intent(ACTION_MEDIA_UPDATE).setPackage(packageName).putExtra("available", false))
     }
 
