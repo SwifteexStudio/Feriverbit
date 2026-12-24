@@ -243,7 +243,15 @@ class FloatingService : Service() {
 
     private fun expandedPanel(): View {
         val prefs = getSharedPreferences("feriverbit_settings", MODE_PRIVATE)
-        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            clipChildren = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            background = panelShape()
+            clipToOutline = true
+        }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(14), dp(14), dp(16))
@@ -268,7 +276,7 @@ class FloatingService : Service() {
             box.addView(weatherCard, panelMargin())
             loadWeather(city, weatherLine)
         }
-        box.setOnClickListener { if (expanded) collapse() }
+        // Do not make the content container clickable: it would steal taps from controls.
         scroll.addView(box)
         return scroll
     }
@@ -377,6 +385,12 @@ class FloatingService : Service() {
         }
     }
 
+    private fun panelShape() = GradientDrawable().apply {
+        setColor(0xFF090A0D.toInt())
+        cornerRadius = dp(30).toFloat()
+        setStroke(dp(1), 0xFF252832.toInt())
+    }
+
     private fun pill() = GradientDrawable().apply {
         setColor(Color.BLACK)
         cornerRadius = dp(30).toFloat()
@@ -388,14 +402,17 @@ class FloatingService : Service() {
         val params = lp ?: return
         if (expanded || animating) return
         expanded = true
-        view.background = pill()
+        view.background = panelShape()
+        view.clipToOutline = true
+        // The expanded ScrollView must receive gestures itself. A parent touch listener
+        // here would consume swipes before scrolling and taps before buttons can click.
+        view.setOnTouchListener(null)
         animating = true
         // Rebuild the expanded content each time so changes made in the app apply immediately.
         view.removeViewAt(1)
         val content = expandedPanel().apply {
             alpha = 0f
             visibility = View.VISIBLE
-            setOnTouchListener { _, event -> handleGesture(event) }
         }
         view.addView(content, FrameLayout.LayoutParams(-1, -1))
         val startWidth = params.width
@@ -455,6 +472,8 @@ class FloatingService : Service() {
                     content.visibility = View.GONE
                     val pad = dp(12)
                     view.background = android.graphics.drawable.InsetDrawable(curvedCameraShape(), pad, 0, pad, pad)
+                    view.clipToOutline = false
+                    view.setOnTouchListener { _, event -> handleGesture(event) }
                     expanded = false
                     animating = false
                 }
