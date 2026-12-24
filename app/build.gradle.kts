@@ -9,11 +9,11 @@ android {
 
     defaultConfig {
         // Fresh install identity avoids update/signature conflicts with older FERIVERBIT packages.
-        applicationId = "com.bloxywave.feriverbit.overlay"
+        applicationId = "com.bloxywave.feriverbit.v2"
         minSdk = 23
         targetSdk = 32
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "2.0"
     }
 
     signingConfigs {
