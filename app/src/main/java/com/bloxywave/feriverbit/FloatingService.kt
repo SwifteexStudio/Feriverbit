@@ -92,6 +92,7 @@ class FloatingService : Service() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(mediaReceiver, filter, RECEIVER_NOT_EXPORTED)
         else @Suppress("DEPRECATION") registerReceiver(mediaReceiver, filter)
         mediaReceiverRegistered = true
+        sendBroadcast(Intent(MediaAccessService.ACTION_REFRESH).setPackage(packageName))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -144,7 +145,6 @@ class FloatingService : Service() {
         }
 
         root.setOnTouchListener { _, event -> handleGesture(event) }
-        panel.setOnTouchListener { _, event -> handleGesture(event) }
 
         try {
             wm.addView(root, params)
@@ -479,8 +479,8 @@ class FloatingService : Service() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        builder.setContentTitle("FERIVERBIT island is active")
-            .setContentText("Tap to open. Swipe up to close or hide.")
+        builder.setContentTitle("Island active")
+            .setContentText("Tap to expand")
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
