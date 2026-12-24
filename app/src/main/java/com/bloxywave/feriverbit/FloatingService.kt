@@ -173,6 +173,12 @@ class FloatingService : Service() {
                 mainHandler.postDelayed(longPressAction, 2000L)
                 return true
             }
+            MotionEvent.ACTION_MOVE -> {
+                if (abs(event.rawX - downX) > slop || abs(event.rawY - downY) > slop) {
+                    mainHandler.removeCallbacks(longPressAction)
+                }
+                return true
+            }
             MotionEvent.ACTION_UP -> {
                 mainHandler.removeCallbacks(longPressAction)
                 if (longPressTriggered) {
