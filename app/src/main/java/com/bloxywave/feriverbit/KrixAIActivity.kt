@@ -1,6 +1,11 @@
 package com.bloxywave.feriverbit
 
 import android.app.Activity
+import android.media.projection.MediaProjectionManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.util.Base64
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -18,6 +23,13 @@ class KrixAIActivity : Activity() {
     private lateinit var transcript: LinearLayout
     private lateinit var input: EditText
     private lateinit var send: Button
+    private lateinit var screenButton: Button
+    private val captureRequest = 7102
+    private val visionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == ScreenCaptureService.ACTION_STATE) updateScreenButton()
+        }
+    }
     private val ink = 0xFFF3F5FA.toInt()
     private val muted = 0xFF9AA3B5.toInt()
     private val accent = 0xFFB8C5FF.toInt()
@@ -27,10 +39,13 @@ class KrixAIActivity : Activity() {
         window.statusBarColor = 0xFF08090D.toInt()
         window.navigationBarColor = 0xFF08090D.toInt()
         buildUi()
+        val filter = IntentFilter(ScreenCaptureService.ACTION_STATE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(visionReceiver, filter, RECEIVER_NOT_EXPORTED) else registerReceiver(visionReceiver, filter)
+        updateScreenButton()
         addMessage("KrixAI", "I'm online. Tell me what you want to do.", false)
     }
 
-    private fun buildUi() {
+    override fun onDestroy() {\n        try { unregisterReceiver(visionReceiver) } catch (_: Exception) { }\n        super.onDestroy()\n    }\n\n    private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(12))
@@ -96,14 +111,18 @@ class KrixAIActivity : Activity() {
         thread {
             var answer: String
             try {
-                val connection = (URL("https://feriverbit.vercel.app/api/krix/chat").openConnection() as HttpURLConnection).apply {
+                val frame = ScreenCaptureService.latestJpeg
+            val endpoint = if (frame != null) "https://feriverbit.vercel.app/api/krix/vision" else "https://feriverbit.vercel.app/api/krix/chat"
+            val payload = JSONObject().put("message", prompt)
+            if (frame != null) payload.put("image", Base64.encodeToString(frame, Base64.NO_WRAP))
+            val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15000
                     readTimeout = 45000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json")
                 }
-                connection.outputStream.use { it.write(JSONObject().put("message", prompt).toString().toByteArray()) }
+                connection.outputStream.use { it.write(payload.toString().toByteArray()) }
                 val body = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream)
                     .bufferedReader().use { it.readText() }
                 val json = JSONObject(body)
@@ -118,6 +137,37 @@ class KrixAIActivity : Activity() {
                 addMessage("KrixAI", answer, false)
                 send.isEnabled = true
             }
+        }
+    }
+
+
+    private fun toggleScreenCapture() {
+        if (ScreenCaptureService.isActive) {
+            startService(Intent(this, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
+            updateScreenButton()
+            return
+        }
+        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        @Suppress("DEPRECATION")
+        startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
+    }
+
+    @Deprecated("Activity result API kept compatible with this project's current Android setup")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == captureRequest && resultCode == RESULT_OK && data != null) {
+            val service = Intent(this, ScreenCaptureService::class.java)
+                .putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+                .putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
+            addMessage("KrixAI", "Screen sharing is on. Ask me about what is currently displayed.", false)
+            updateScreenButton()
+        }
+    }
+
+    private fun updateScreenButton() {
+        if (::screenButton.isInitialized) {
+            screenButton.text = if (ScreenCaptureService.isActive) "Stop screen sharing" else "Share screen with KrixAI"
         }
     }
 
