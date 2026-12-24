@@ -75,7 +75,7 @@ class FloatingService : Service() {
                 mediaDuration = intent.getLongExtra("duration", 0L)
                 mediaPosition = intent.getLongExtra("position", 0L)
                 mediaPlaying = intent.getBooleanExtra("playing", false)
-                mediaArtwork = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra("artwork", android.graphics.Bitmap::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra("artwork")
+                mediaArtwork = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra("artwork", android.graphics.Bitmap::class.java) else intent.getParcelableExtra("artwork")
             } else mediaArtwork = null
             refreshMediaCard()
         }
@@ -90,7 +90,7 @@ class FloatingService : Service() {
         showIsland()
         val filter = android.content.IntentFilter(MediaAccessService.ACTION_MEDIA_UPDATE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(mediaReceiver, filter, RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(mediaReceiver, filter)
+        else registerReceiver(mediaReceiver, filter)
         mediaReceiverRegistered = true
         sendBroadcast(Intent(MediaAccessService.ACTION_REFRESH).setPackage(packageName))
     }
