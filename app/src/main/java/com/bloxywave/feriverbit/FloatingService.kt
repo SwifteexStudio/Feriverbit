@@ -213,6 +213,12 @@ class FloatingService : Service() {
         val prefs=getSharedPreferences("feriverbit_settings",MODE_PRIVATE)
         val scroll=ScrollView(this).apply{isFillViewport=true;clipToPadding=false}
         val box=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(16),dp(20),dp(16));background=GradientDrawable().apply{setColor(Color.BLACK);cornerRadius=dp(28).toFloat();setStroke(dp(1),0xFF777777.toInt())}}
+        val closeHandle = label("FERIVERBIT  ·  TAP TO CLOSE", 10, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(8))
+            setOnClickListener { collapse() }
+        }
+        box.addView(closeHandle, LinearLayout.LayoutParams(-1, dp(30)))
         val brand=false
         val live=prefs.getBoolean("show_live",false)
         val clockOn=prefs.getBoolean("show_clock",true)
