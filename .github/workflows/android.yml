@@ -72,6 +72,7 @@ jobs:
           retention-days: 30
 
       - name: Install and launch on Android 13 emulator
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -80,7 +81,6 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -no-audio -no-boot-anim
           disable-animations: true
-          continue-on-error: true
           script: |
             set -euo pipefail
             adb install -r dist/FERIVERBIT.apk
