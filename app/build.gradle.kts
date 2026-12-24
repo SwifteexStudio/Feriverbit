@@ -14,8 +14,8 @@ android {
         applicationId = "com.bloxywave.feriverbit.v2"
         minSdk = 23
         targetSdk = 32
-        versionCode = 10
-        versionName = "2.1"
+        versionCode = 11
+        versionName = "2.2"
     }
 
     signingConfigs {
