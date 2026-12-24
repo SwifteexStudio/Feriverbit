@@ -16,6 +16,9 @@ class MediaAccessService : NotificationListenerService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var manager: MediaSessionManager? = null
     private var active: MediaController? = null
+    private val refreshReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) { refreshSessions() }
+    }
     private val callback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
         override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
@@ -25,8 +28,17 @@ class MediaAccessService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+        val filter = android.content.IntentFilter(ACTION_REFRESH)
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(refreshReceiver, filter, RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(refreshReceiver, filter)
         refreshSessions()
         manager?.addOnActiveSessionsChangedListener({ refreshSessions() }, ComponentName(this, MediaAccessService::class.java), mainHandler)
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(refreshReceiver) } catch (_: Exception) { }
+        active?.unregisterCallback(callback)
+        super.onDestroy()
     }
 
     override fun onListenerDisconnected() {
@@ -93,6 +105,7 @@ class MediaAccessService : NotificationListenerService() {
 
     companion object {
         const val ACTION_MEDIA_UPDATE = "com.bloxywave.feriverbit.MEDIA_UPDATE"
+        const val ACTION_REFRESH = "com.bloxywave.feriverbit.MEDIA_REFRESH"
         @Volatile private var current: MediaController? = null
         fun control(action: String) {
             val c = current ?: return
