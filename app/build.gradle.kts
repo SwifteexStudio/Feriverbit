@@ -9,11 +9,18 @@ android {
 
     defaultConfig {
         // Fresh install identity avoids update/signature conflicts with older FERIVERBIT packages.
-        applicationId = "com.bloxywave.feriverbit.camera"
+        applicationId = "com.bloxywave.feriverbit.island"
         minSdk = 23
         targetSdk = 32
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
     }
 
     buildTypes {
