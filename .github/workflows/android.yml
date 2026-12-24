@@ -59,7 +59,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           echo "$BADGING"
-          grep -F "package: name='com.bloxywave.feriverbit.camera' versionCode='6' versionName='1.5'" <<< "$BADGING"
+          grep -F "package: name='com.bloxywave.feriverbit.island' versionCode='7' versionName='1.6'" <<< "$BADGING"
           grep -F "sdkVersion:'23'" <<< "$BADGING"
           sha256sum "$APK"
           ls -lh "$APK"
@@ -85,14 +85,15 @@ jobs:
             set -e
             adb devices
             adb install --no-streaming app/build/outputs/apk/debug/app-debug.apk
-            adb shell pm path com.bloxywave.feriverbit.camera
-            adb shell am start -W -n com.bloxywave.feriverbit.camera/com.bloxywave.feriverbit.MainActivity
-            adb shell pidof com.bloxywave.feriverbit.camera
+            adb install -r --no-streaming app/build/outputs/apk/debug/app-debug.apk
+            adb shell pm path com.bloxywave.feriverbit.island
+            adb shell am start -W -n com.bloxywave.feriverbit.island/com.bloxywave.feriverbit.MainActivity
+            adb shell pidof com.bloxywave.feriverbit.island
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v6
         with:
-          name: FERIVERBIT-v1.5-camera-debug
+          name: FERIVERBIT-v1.6-install-fix
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
