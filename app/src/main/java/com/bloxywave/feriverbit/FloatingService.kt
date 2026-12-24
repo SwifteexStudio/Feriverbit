@@ -86,12 +86,13 @@ class FloatingService : Service() {
         val geometry = cameraGeometry()
         collapsedWidth = geometry[0]
         collapsedHeight = geometry[1]
-        collapsedX = geometry[2]
+        // Use CENTER_HORIZONTAL for the overlay itself. This avoids mixing
+        // DisplayCutout coordinates with Gravity.START window coordinates.
+        collapsedX = 0
         collapsedY = geometry[3]
         val touchPad = dp(12)
         collapsedWidth += touchPad * 2
         collapsedHeight += touchPad
-        collapsedX = max(0, collapsedX - touchPad)
         root.background = android.graphics.drawable.InsetDrawable(curvedCameraShape(), touchPad, 0, touchPad, touchPad)
         val params = WindowManager.LayoutParams(
             collapsedWidth,
@@ -100,8 +101,8 @@ class FloatingService : Service() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             android.graphics.PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = collapsedX
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            x = 0
             y = collapsedY
             if (Build.VERSION.SDK_INT >= 30) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -128,14 +129,16 @@ class FloatingService : Service() {
             MotionEvent.ACTION_UP -> {
                 val dx=event.rawX-downX
                 val dy=event.rawY-downY
-                if(dy < -dp(24) && abs(dy)>abs(dx)*1.15f){ stopSelf(); return true }
-                val now=SystemClock.uptimeMillis()
-                val tap=abs(dx)<slop*2 && abs(dy)<slop*2
-                if(tap){
-                    val twice=now-lastTapAt<420 && abs(event.rawX-lastTapX)<dp(64) && abs(event.rawY-lastTapY)<dp(64)
-                    if(twice){lastTapAt=0L;if(expanded)collapse() else expand()}
-                    else{lastTapAt=now;lastTapX=event.rawX;lastTapY=event.rawY}
-                }else lastTapAt=0L
+                if (dy < -dp(24) && abs(dy) > abs(dx) * 1.15f) {
+                    if (expanded) collapse() else stopSelf()
+                    lastTapAt = 0L
+                    return true
+                }
+                val tap = abs(dx) < slop * 2 && abs(dy) < slop * 2
+                if (tap && !expanded) {
+                    expand()
+                }
+                lastTapAt = 0L
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {lastTapAt=0L;return true}
@@ -321,7 +324,7 @@ class FloatingService : Service() {
         val startY = params.y
         val endWidth = resources.displayMetrics.widthPixels - dp(28)
         val endHeight = dp(276)
-        val endX = max(0, (resources.displayMetrics.widthPixels - endWidth) / 2)
+        val endX = 0
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 360
             interpolator = DecelerateInterpolator()
@@ -397,7 +400,7 @@ class FloatingService : Service() {
             Notification.Builder(this)
         }
         builder.setContentTitle("FERIVERBIT island is active")
-            .setContentText("Double-tap to pop open. Swipe up to hide.")
+            .setContentText("Tap to open. Swipe up to close or hide.")
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
