@@ -30,7 +30,7 @@ class MediaAccessService : NotificationListenerService() {
         manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
         val filter = android.content.IntentFilter(ACTION_REFRESH)
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(refreshReceiver, filter, RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(refreshReceiver, filter)
+        else registerReceiver(refreshReceiver, filter)
         refreshSessions()
         manager?.addOnActiveSessionsChangedListener({ refreshSessions() }, ComponentName(this, MediaAccessService::class.java), mainHandler)
     }
