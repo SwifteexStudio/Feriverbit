@@ -17,7 +17,15 @@ export default async function handler(req, res) {
         contents: [{ role: "user", parts: [
           { text: message },
           { inline_data: { mime_type: "image/jpeg", data: image } }
-        ] }]
+        ] }],
+        tools: [{
+          function_declarations: [
+            { name: "tap", description: "Tap a visible UI element at screen pixel coordinates.", parameters: { type: "OBJECT", properties: { x: { type: "NUMBER" }, y: { type: "NUMBER" } }, required: ["x", "y"] } },
+            { name: "swipe", description: "Swipe between two screen pixel coordinates.", parameters: { type: "OBJECT", properties: { x1: { type: "NUMBER" }, y1: { type: "NUMBER" }, x2: { type: "NUMBER" }, y2: { type: "NUMBER" }, duration_ms: { type: "INTEGER" } }, required: ["x1", "y1", "x2", "y2"] } },
+            { name: "scroll", description: "Scroll the current screen up or down.", parameters: { type: "OBJECT", properties: { direction: { type: "STRING", enum: ["up", "down"] } }, required: ["direction"] } },
+            { name: "type_text", description: "Enter text into the currently focused text field. Never submit the form.", parameters: { type: "OBJECT", properties: { text: { type: "STRING" } }, required: ["text"] } }
+          ]
+        }]
       })
     });
     const data = await response.json();
@@ -25,8 +33,13 @@ export default async function handler(req, res) {
       console.error("KrixAI vision request failed", data);
       return res.status(502).json({ error: data.error?.message || "Gemini vision request failed." });
     }
-    const text = (data.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("").trim();
-    return res.status(200).json({ text: text || "I couldn't interpret that screen." });
+    const parts = data.candidates?.[0]?.content?.parts || [];
+    const text = parts.map(part => part.text || "").join("").trim();
+    const actions = parts.filter(part => part.functionCall).map(part => ({
+      name: part.functionCall.name,
+      args: part.functionCall.args || {}
+    }));
+    return res.status(200).json({ text: text || (actions.length ? "I can interact with the screen." : "I couldn't interpret that screen."), actions });
   } catch (error) {
     console.error("KrixAI vision error", error);
     return res.status(502).json({ error: "KrixAI vision service is temporarily unavailable." });
