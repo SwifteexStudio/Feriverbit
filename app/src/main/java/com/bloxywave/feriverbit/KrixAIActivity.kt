@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.widget.*
+import android.app.AlertDialog
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -128,6 +129,10 @@ class KrixAIActivity : Activity() {
                 val json = JSONObject(body)
                 if (connection.responseCode !in 200..299) throw IllegalStateException(json.optString("error", "Request failed"))
                 answer = json.optString("text", "I didn't receive a response.")
+                val actions = json.optJSONArray("actions")
+                if (actions != null && actions.length() > 0) {
+                    runOnUiThread { executeActions(actions) }
+                }
                 connection.disconnect()
             } catch (e: Exception) {
                 answer = "Connection error: ${e.message ?: "Unknown error"}. Check the KrixAI backend configuration."
@@ -140,6 +145,38 @@ class KrixAIActivity : Activity() {
         }
     }
 
+
+    private fun executeActions(actions: org.json.JSONArray) {
+        val service = KrixAccessibilityService.active
+        if (service == null) {
+            addMessage("KrixAI", "I can see your screen, but screen interaction is not enabled. Enable the KrixAI Accessibility Service first.", false)
+            return
+        }
+        for (i in 0 until actions.length()) {
+            val action = actions.optJSONObject(i) ?: continue
+            val name = action.optString("name")
+            val args = action.optJSONObject("args") ?: JSONObject()
+            when (name) {
+                "tap" -> service.tap(args.optDouble("x").toFloat(), args.optDouble("y").toFloat())
+                "swipe" -> service.swipe(
+                    args.optDouble("x1").toFloat(), args.optDouble("y1").toFloat(),
+                    args.optDouble("x2").toFloat(), args.optDouble("y2").toFloat(),
+                    args.optLong("duration_ms", 350L)
+                )
+                "scroll" -> service.scroll(args.optString("direction", "down"))
+                "type_text" -> {
+                    val value = args.optString("text")
+                    AlertDialog.Builder(this)
+                        .setTitle("KrixAI wants to enter text")
+                        .setMessage("Enter this into the currently focused field?\n\n$value")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Enter") { _, _ ->
+                            if (!service.typeText(value)) Toast.makeText(this, "No editable text field is focused", Toast.LENGTH_SHORT).show()
+                        }.show()
+                }
+            }
+        }
+    }
 
     private fun toggleScreenCapture() {
         if (ScreenCaptureService.isActive) {
