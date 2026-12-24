@@ -2,52 +2,59 @@
 
 FERIVERBIT is an Android camera-island control surface.
 
-## Camera Island edition
+## Features
 
-- Detects display camera cutout geometry using Android DisplayCutout where the OS exposes it to overlay windows.
-- Positions a compact island at the top-center camera area, with a safe top-center fallback on devices where overlay cutout geometry is unavailable.
-- Tap the island to expand.
-- Drag down to expand and swipe up to collapse.
-- Animated expansion/collapse with a floating visual accent.
-- A foreground service keeps the island available above other apps.
+- Detects the display camera cutout when Android exposes its geometry to overlay windows.
+- Uses a top-center fallback on devices where overlay cutout geometry is unavailable.
+- Double-tap the island to expand or collapse it.
+- Swipe upward to hide the island.
+- Animated expansion and collapse.
+- Clock, weather, live indicator, visual accent and status-message options.
+- Foreground notification while the island service is active.
 
-FERIVERBIT does not request camera permission and does not access the camera feed. It reads screen cutout geometry only. Android/device firmware can restrict cutout geometry for overlay windows, so exact camera alignment depends on device support.
+FERIVERBIT does not request camera permission or access the camera feed. It reads display cutout geometry only. Exact alignment depends on Android and device firmware support.
 
-## Build and verification
+## Build configuration
 
-Kotlin 2.0.21, Android Gradle Plugin 8.7.3, Gradle 8.9, JDK 17 and Android SDK 35.
+- Kotlin 2.0.21
+- Android Gradle Plugin 8.7.3
+- Gradle 8.9
+- JDK 17
+- Compile SDK 35
+- Minimum Android: 6.0 (API 23)
+- Package: `com.bloxywave.feriverbit.v2`
+- Version: 2.1 (version code 10)
 
-Run: `gradle :app:assembleDebug`
+**Do not change the application ID** unless you intentionally want Android to treat FERIVERBIT as a completely separate app.
 
-APK output: `app/build/outputs/apk/debug/app-debug.apk`
+## GitHub Actions build
 
-Every GitHub Actions build verifies the APK signature and package metadata, then installs and launches it on an Android 13 (API 33) emulator before publishing the artifact.
+Every push to `main` and every manual workflow dispatch:
 
-## Install
+1. Restores the stable CI signing key.
+2. Builds the debug APK.
+3. Verifies the APK signature, package ID and minimum SDK.
+4. Installs the APK on an Android 13 emulator.
+5. Launches FERIVERBIT and confirms that Android registered the package.
+6. Publishes `FERIVERBIT.apk` as a GitHub Release asset only after the emulator test passes.
 
-1. Open the repository's **Actions** tab.
-2. Open the latest successful **FERIVERBIT Android Build** run.
-3. Under **Artifacts**, download **FERIVERBIT-v1.5-camera-debug**.
-4. Extract the ZIP file.
-5. Install the extracted `app-debug.apk`, not the ZIP.
+The CI signing key is stored in `ci/debug.keystore.b64` and is used consistently so future builds can update this installation instead of failing with a signing-certificate mismatch. This is a dedicated debug/test key, not a Play Store production signing key.
 
-Package: `com.bloxywave.feriverbit.camera`
+## Download and install
 
-Minimum Android version: Android 6.0 (API 23).
+1. Open the repository's **Releases** page: https://github.com/SwifteexStudio/Feriverbit/releases
+2. Open the newest release.
+3. Download **FERIVERBIT.apk**.
+4. Open the downloaded APK on your Android phone and allow installation from that source if Android asks.
 
-Build version: 1.5 (version code 6). The APK uses a stable CI debug signing key and a dedicated camera package ID.
+Do not install the ZIP/source code. The correct file is the APK asset named `FERIVERBIT.apk`.
 
-The camera-island edition uses a fresh package ID, separate from both the original FERIVERBIT app and previous camera-island builds. This prevents Android from treating it as an update to an older installation that may have a different signing certificate. Existing apps are left installed.
+## Diagnose a phone-specific installation failure (Windows)
 
-If Android still reports **App not installed** on a clean install, the device's exact package-installer error is needed to distinguish an OEM installer restriction from an APK issue. The GitHub Actions emulator test checks the APK independently on Android 13.
-
-
-## Diagnose installation failures on a real phone (Windows)
-
-If Android only displays **App not installed**, connect the phone with USB debugging enabled and authorize the computer. Install Android SDK Platform-Tools on Windows, then run this from the repository folder:
+If Android still displays only **App not installed**, the phone's Package Manager error is needed. Enable USB debugging, connect the phone to a Windows PC and authorize it. Install Android SDK Platform-Tools, then run this in PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\diagnose-install.ps1 "C:\Path\To\app-debug.apk"
+powershell -ExecutionPolicy Bypass -File .\scripts\diagnose-install.ps1 "C:\Path\To\FERIVERBIT.apk"
 ```
 
-The script reports the phone's Android version and supported CPU ABIs, checks whether the FERIVERBIT package already exists, and attempts a normal update install with `adb install -r`. It does **not** uninstall the app or intentionally erase app data. Copy the complete output, especially any `INSTALL_FAILED_...` line, when reporting an installation problem.
+The script reports Android version and supported CPU ABIs, attempts installation without uninstalling anything, and captures Package Manager logs if installation fails. Share the complete output, especially any `INSTALL_FAILED_...` message.
