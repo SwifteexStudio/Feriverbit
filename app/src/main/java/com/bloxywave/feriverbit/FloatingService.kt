@@ -23,6 +23,8 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.SeekBar
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.TextClock
@@ -52,6 +54,32 @@ class FloatingService : Service() {
     private var collapsedHeight = 0
     private var collapsedX = 0
     private var collapsedY = 0
+    private var mediaSlot: LinearLayout? = null
+    private var mediaTitle = "Nothing playing"
+    private var mediaArtist = "Start music on any player"
+    private var mediaPackage = ""
+    private var mediaDuration = 0L
+    private var mediaPosition = 0L
+    private var mediaPlaying = false
+    private var mediaArtwork: android.graphics.Bitmap? = null
+    private var mediaAvailable = false
+    private var mediaReceiverRegistered = false
+    private val mediaReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action != MediaAccessService.ACTION_MEDIA_UPDATE) return
+            mediaAvailable = intent.getBooleanExtra("available", false)
+            if (mediaAvailable) {
+                mediaTitle = intent.getStringExtra("title") ?: "Unknown track"
+                mediaArtist = intent.getStringExtra("artist") ?: "Unknown artist"
+                mediaPackage = intent.getStringExtra("package") ?: ""
+                mediaDuration = intent.getLongExtra("duration", 0L)
+                mediaPosition = intent.getLongExtra("position", 0L)
+                mediaPlaying = intent.getBooleanExtra("playing", false)
+                mediaArtwork = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra("artwork", android.graphics.Bitmap::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra("artwork")
+            } else mediaArtwork = null
+            refreshMediaCard()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -60,6 +88,10 @@ class FloatingService : Service() {
         createChannel()
         startForeground(4101, notification())
         showIsland()
+        val filter = android.content.IntentFilter(MediaAccessService.ACTION_MEDIA_UPDATE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mediaReceiver, filter, RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(mediaReceiver, filter)
+        mediaReceiverRegistered = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -135,8 +167,8 @@ class FloatingService : Service() {
                     return true
                 }
                 val tap = abs(dx) < slop * 2 && abs(dy) < slop * 2
-                if (tap && !expanded) {
-                    expand()
+                if (tap) {
+                    if (expanded) collapse() else expand()
                 }
                 lastTapAt = 0L
                 return true
@@ -210,51 +242,93 @@ class FloatingService : Service() {
     }
 
     private fun expandedPanel(): View {
-        val prefs=getSharedPreferences("feriverbit_settings",MODE_PRIVATE)
-        val scroll=ScrollView(this).apply{isFillViewport=true;clipToPadding=false}
-        val box=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(16),dp(20),dp(16));background=GradientDrawable().apply{setColor(Color.BLACK);cornerRadius=dp(28).toFloat();setStroke(dp(1),0xFF777777.toInt())}}
-        val closeHandle = label("FERIVERBIT  ·  TAP TO CLOSE", 10, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(8))
-            setOnClickListener { collapse() }
+        val prefs = getSharedPreferences("feriverbit_settings", MODE_PRIVATE)
+        val scroll = ScrollView(this).apply { isFillViewport = true; clipToPadding = false }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(16))
+            background = GradientDrawable().apply { setColor(0xFF090A0D.toInt()); cornerRadius = dp(30).toFloat(); setStroke(dp(1), 0xFF252832.toInt()) }
         }
-        box.addView(closeHandle, LinearLayout.LayoutParams(-1, dp(30)))
-        val brand=false
-        val live=prefs.getBoolean("show_live",false)
-        val clockOn=prefs.getBoolean("show_clock",true)
-        val weatherOn=prefs.getBoolean("show_weather",false)
-        val visualOn=prefs.getBoolean("show_visual",false)
-        val statusOn=prefs.getBoolean("show_status",false)
-        val openOn=false
-        if(brand||live){
-            val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
-            if(brand)row.addView(label("FERIVERBIT",15,true),LinearLayout.LayoutParams(0,-2,1f))
-            if(live)row.addView(label("● LIVE",9,true))
-            box.addView(row)
+        mediaSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(mediaSlot, LinearLayout.LayoutParams(-1, -2))
+        refreshMediaCard()
+        if (prefs.getBoolean("show_clock", true)) {
+            val clockCard = panelCard()
+            val clock = TextClock(this).apply { format12Hour = "h:mm"; format24Hour = "HH:mm"; textSize = 34f; setTextColor(Color.WHITE); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+            clockCard.addView(clock)
+            clockCard.addView(label(android.text.format.DateFormat.format("EEEE, d MMMM", System.currentTimeMillis()).toString(), 12, false).apply { setTextColor(0xFF9BA3B4.toInt()) })
+            box.addView(clockCard, panelMargin())
         }
-        if(clockOn){
-            val clock=TextClock(this).apply{format12Hour="h:mm:ss a";format24Hour="HH:mm:ss";textSize=30f;setTextColor(Color.WHITE);typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL);setPadding(0,dp(8),0,dp(2))}
-            box.addView(clock)
-            box.addView(label(android.text.format.DateFormat.format("EEEE, d MMMM",System.currentTimeMillis()).toString(),11,false))
+        if (prefs.getBoolean("show_weather", false)) {
+            val weatherCard = panelCard()
+            val city = prefs.getString("weather_city", "Dhaka") ?: "Dhaka"
+            val weatherLine = label("Loading weather for $city…", 14, true)
+            weatherLine.setPadding(0, dp(5), 0, dp(5))
+            weatherCard.addView(weatherLine)
+            box.addView(weatherCard, panelMargin())
+            loadWeather(city, weatherLine)
         }
-        if(weatherOn){
-            val city=prefs.getString("weather_city","Dhaka")?:"Dhaka"
-            val weatherLine=label("Loading weather for "+city+"…",14,false)
-            weatherLine.setPadding(0,dp(12),0,dp(8));box.addView(weatherLine);loadWeather(city,weatherLine)
-        }
-        if(statusOn)box.addView(label("YOUR SPACE, ONE GESTURE AWAY",9,false).apply{setPadding(0,dp(10),0,dp(8))})
-        if(visualOn){
-            val visual=TextView(this).apply{text="✦";textSize=28f;gravity=Gravity.CENTER;setTextColor(Color.WHITE);background=GradientDrawable().apply{setColor(Color.BLACK);cornerRadius=dp(16).toFloat();setStroke(dp(1),0xFF777777.toInt())}}
-            box.addView(visual,LinearLayout.LayoutParams(-1,dp(54)).apply{topMargin=dp(8)})
-        }
-        if(openOn){
-            val open=TextView(this).apply{text="OPEN APP";gravity=Gravity.CENTER;textSize=11f;setTextColor(Color.BLACK);background=GradientDrawable().apply{setColor(Color.WHITE);cornerRadius=dp(12).toFloat()};setOnClickListener{val i=packageManager.getLaunchIntentForPackage(packageName);i?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);if(i!=null)startActivity(i)}}
-            box.addView(open,LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(12)})
-        }
-        if(!brand&&!live&&!clockOn&&!weatherOn&&!visualOn&&!statusOn&&!openOn)box.addView(label("EMPTY ISLAND",11,true))
-        box.setOnTouchListener { _, event -> handleGesture(event); false }
+        box.setOnClickListener { if (expanded) collapse() }
         scroll.addView(box)
         return scroll
+    }
+
+    private fun panelCard() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(15), dp(13), dp(15), dp(13))
+        background = GradientDrawable().apply { setColor(0xFF141720.toInt()); cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0xFF252B38.toInt()) }
+    }
+
+    private fun panelMargin() = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
+
+    private fun refreshMediaCard() {
+        val slot = mediaSlot ?: return
+        slot.removeAllViews()
+        if (!mediaAvailable) return
+        val spotify = mediaPackage.contains("spotify", ignoreCase = true)
+        val accent = if (spotify) 0xFF1ED760.toInt() else 0xFFB8C5FF.toInt()
+        val card = panelCard()
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val art = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            if (mediaArtwork != null) setImageBitmap(mediaArtwork) else {
+                setBackground(GradientDrawable().apply { setColor(if (spotify) 0xFF173B29.toInt() else 0xFF293044.toInt()); cornerRadius = dp(16).toFloat() })
+                setImageResource(android.R.drawable.ic_media_play)
+                setColorFilter(accent)
+            }
+        }
+        top.addView(art, LinearLayout.LayoutParams(dp(66), dp(66)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        info.addView(label(mediaTitle, 15, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        info.addView(label(mediaArtist, 12, false).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFF9BA3B4.toInt()); setPadding(0, dp(4), 0, 0) })
+        top.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(top)
+        val progress = SeekBar(this).apply {
+            max = 1000
+            progress = if (mediaDuration > 0) ((mediaPosition.toFloat() / mediaDuration) * 1000).toInt().coerceIn(0, 1000) else 0
+            isEnabled = false
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF414653.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+        }
+        card.addView(progress, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(8) })
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) }
+        fun control(glyph: String, size: Float, action: String, primary: Boolean = false) {
+            val v = TextView(this).apply {
+                text = glyph; textSize = size; gravity = Gravity.CENTER
+                setTextColor(if (primary) Color.BLACK else Color.WHITE)
+                if (primary) background = GradientDrawable().apply { setColor(accent); cornerRadius = dp(24).toFloat() }
+                setOnClickListener { MediaAccessService.control(action) }
+            }
+            controls.addView(v, LinearLayout.LayoutParams(if (primary) dp(48) else dp(54), dp(48)).apply { if (primary) { leftMargin = dp(8); rightMargin = dp(8) } })
+        }
+        control("⏮", 21f, "previous")
+        control(if (mediaPlaying) "Ⅱ" else "▶", 22f, "play_pause", true)
+        control("⏭", 21f, "next")
+        card.addView(controls)
+        val appName = if (spotify) "Spotify" else mediaPackage.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+        card.addView(label(appName, 10, true).apply { setTextColor(accent); gravity = Gravity.END; setPadding(0, dp(3), 0, 0) })
+        slot.addView(card)
     }
 
     private fun label(value:String,size:Int,bold:Boolean)=TextView(this).apply{text=value;textSize=size.toFloat();setTextColor(Color.WHITE);if(bold)typeface=Typeface.create("sans-serif-medium",Typeface.BOLD)}
@@ -427,6 +501,11 @@ class FloatingService : Service() {
 
     override fun onDestroy() {
         weatherGeneration++
+        if (mediaReceiverRegistered) {
+            try { unregisterReceiver(mediaReceiver) } catch (_: Exception) { }
+            mediaReceiverRegistered = false
+        }
+        mediaSlot = null
         island?.let { try { wm.removeView(it) } catch (_: Exception) { } }
         island = null
         lp = null
