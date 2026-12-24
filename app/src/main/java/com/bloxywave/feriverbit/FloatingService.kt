@@ -160,23 +160,59 @@ class FloatingService : Service() {
         override fun getOpacity():Int=android.graphics.PixelFormat.TRANSLUCENT
     }
 
-    // Returns width, height, x and y for an island fitted around the actual display cutout.
+    // Returns width, height, x and y for an island centered on the physical camera cutout.
+    // DisplayCutout rectangles are the source of truth; screen-centering is only a fallback.
     private fun cameraGeometry(): IntArray {
-        val screenWidth = resources.displayMetrics.widthPixels
-        if (Build.VERSION.SDK_INT >= 30) try {
-            val cutout = wm.currentWindowMetrics.windowInsets.displayCutout
-            val rect = cutout?.boundingRects?.maxByOrNull { it.width() * it.height() }
-            if (rect != null && rect.width() > 0 && rect.height() > 0) {
-                val width = max(dp(88), rect.width() + dp(38))
-                val height = max(dp(38), rect.height() + dp(12))
-                val x = max(0, rect.centerX() - width / 2)
-                val y = max(0, rect.top - dp(6))
-                return intArrayOf(width, height, x, y)
+        val metrics = if (Build.VERSION.SDK_INT >= 30) {
+            wm.currentWindowMetrics
+        } else null
+
+        val screenWidth = metrics?.bounds?.width()
+            ?: resources.displayMetrics.widthPixels
+        val screenHeight = metrics?.bounds?.height()
+            ?: resources.displayMetrics.heightPixels
+        val screenLeft = metrics?.bounds?.left ?: 0
+        val screenTop = metrics?.bounds?.top ?: 0
+
+        if (Build.VERSION.SDK_INT >= 28) {
+            try {
+                val cutout = if (Build.VERSION.SDK_INT >= 30) {
+                    metrics?.windowInsets?.displayCutout
+                } else {
+                    @Suppress("DEPRECATION")
+                    wm.defaultDisplay?.let { display ->
+                        val window = android.graphics.Rect()
+                        display.getRectSize(window)
+                        null
+                    }
+                }
+
+                // Prefer the top-edge cutout. A camera hole can be narrower than the
+                // full notch, so center the island on the cutout's actual bounding box.
+                val rect = cutout?.boundingRects
+                    ?.filter { !it.isEmpty && it.top <= dp(96) }
+                    ?.maxByOrNull { it.width() * it.height() }
+
+                if (rect != null) {
+                    val width = max(dp(104), rect.width() + dp(42))
+                        .coerceAtMost(screenWidth)
+                    val height = max(dp(42), rect.height() + dp(14))
+                    val cameraCenterX = screenLeft + rect.centerX()
+                    val x = (cameraCenterX - width / 2)
+                        .coerceIn(0, max(0, screenLeft + screenWidth - width))
+                    val y = max(0, screenTop + rect.top - dp(4))
+                    return intArrayOf(width, height, x, y)
+                }
+            } catch (_: Exception) {
+                // Some OEMs do not expose a DisplayCutout to overlay windows.
+                // Fall through to the centered top-edge placement.
             }
-        } catch (_: Exception) { }
-        val width = dp(92)
-        val height = dp(42)
-        return intArrayOf(width, height, max(0, (screenWidth - width) / 2), 0)
+        }
+
+        val width = dp(104).coerceAtMost(screenWidth)
+        val height = dp(44)
+        val x = screenLeft + (screenWidth - width) / 2
+        return intArrayOf(width, height, max(0, x), max(0, screenTop))
     }
 
     private fun expandedPanel(): View {
