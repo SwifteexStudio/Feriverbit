@@ -334,30 +334,6 @@ class FloatingService : Service() {
         header.addView(liveTag)
         box.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
 
-        val assistantCard = panelCard()
-        assistantCard.addView(label("KrixAI assistant", 14, true))
-        assistantCard.addView(label("Hold the island or open KrixAI here to chat.", 11, false).apply {
-            setTextColor(0xFF9BA3B4.toInt())
-            setPadding(0, dp(4), 0, dp(8))
-        })
-        val openAssistant = TextView(this).apply {
-            text = "✦  Ask KrixAI"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF101522.toInt())
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFFD4DCFF.toInt(), 0xFF8FA2FF.toInt())).apply {
-                cornerRadius = dp(14).toFloat()
-            }
-            setPadding(dp(12), dp(11), dp(12), dp(11))
-            setOnClickListener {
-                assistantMode = true
-                replaceExpandedContent()
-            }
-        }
-        assistantCard.addView(openAssistant, LinearLayout.LayoutParams(-1, -2))
-        box.addView(assistantCard, panelMargin())
-
         mediaSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(mediaSlot, LinearLayout.LayoutParams(-1, -2))
         refreshMediaCard()
