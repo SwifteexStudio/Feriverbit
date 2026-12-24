@@ -1,0 +1,108 @@
+package com.bloxywave.feriverbit
+
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.PlaybackState
+import android.media.session.MediaSessionManager
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.os.Handler
+import android.os.Looper
+
+class MediaAccessService : NotificationListenerService() {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var manager: MediaSessionManager? = null
+    private var active: MediaController? = null
+    private val callback = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
+        override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
+        override fun onSessionDestroyed() { refreshSessions() }
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        manager = getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager
+        refreshSessions()
+        manager?.addOnActiveSessionsChangedListener({ refreshSessions() }, ComponentName(this, MediaAccessService::class.java), mainHandler)
+    }
+
+    override fun onListenerDisconnected() {
+        active?.unregisterCallback(callback)
+        active = null
+        publishEmpty()
+        super.onListenerDisconnected()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) { refreshSessions() }
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) { refreshSessions() }
+
+    private fun refreshSessions() {
+        try {
+            val sessions = manager?.getActiveSessions(ComponentName(this, MediaAccessService::class.java)).orEmpty()
+            val chosen = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+                ?: sessions.firstOrNull { it.metadata != null }
+            if (chosen?.sessionToken != active?.sessionToken) {
+                active?.unregisterCallback(callback)
+                active = chosen
+                active?.registerCallback(callback)
+            }
+            publish()
+        } catch (_: SecurityException) {
+            publishEmpty()
+        } catch (_: Exception) {
+            publishEmpty()
+        }
+    }
+
+    private fun publish() {
+        val controller = active
+        val metadata = controller?.metadata
+        val state = controller?.playbackState
+        if (controller == null || metadata == null) {
+            publishEmpty()
+            return
+        }
+        val art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val intent = Intent(ACTION_MEDIA_UPDATE).setPackage(packageName).apply {
+            putExtra("available", true)
+            putExtra("package", controller.packageName)
+            putExtra("title", metadata.getString(MediaMetadata.METADATA_KEY_TITLE)
+                ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: "Unknown track")
+            putExtra("artist", metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                ?: metadata.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: "Unknown artist")
+            putExtra("album", metadata.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: "")
+            putExtra("duration", metadata.getLong(MediaMetadata.METADATA_KEY_DURATION))
+            putExtra("position", state?.position ?: 0L)
+            putExtra("playing", state?.state == PlaybackState.STATE_PLAYING)
+            if (art != null) putExtra("artwork", art)
+        }
+        sendBroadcast(intent)
+    }
+
+    private fun publishEmpty() {
+        sendBroadcast(Intent(ACTION_MEDIA_UPDATE).setPackage(packageName).putExtra("available", false))
+    }
+
+    companion object {
+        const val ACTION_MEDIA_UPDATE = "com.bloxywave.feriverbit.MEDIA_UPDATE"
+        @Volatile private var current: MediaController? = null
+        fun control(action: String) {
+            val c = current ?: return
+            try {
+                when (action) {
+                    "play_pause" -> {
+                        if (c.playbackState?.state == PlaybackState.STATE_PLAYING) c.transportControls.pause()
+                        else c.transportControls.play()
+                    }
+                    "next" -> c.transportControls.skipToNext()
+                    "previous" -> c.transportControls.skipToPrevious()
+                }
+            } catch (_: Exception) { }
+        }
+    }
+}
