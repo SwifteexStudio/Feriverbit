@@ -44,6 +44,12 @@ class FloatingService : Service() {
     private var animating = false
     private var downX = 0f
     private var downY = 0f
+    private var longPressTriggered = false
+    private val longPressAction = Runnable {
+        longPressTriggered = true
+        val intent = Intent(this, KrixAIActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+    }
     private var lastTapAt = 0L
     private var lastTapX = 0f
     private var lastTapY = 0f
@@ -159,8 +165,20 @@ class FloatingService : Service() {
 
     private fun handleGesture(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; return true }
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.rawX
+                downY = event.rawY
+                longPressTriggered = false
+                mainHandler.removeCallbacks(longPressAction)
+                mainHandler.postDelayed(longPressAction, 2000L)
+                return true
+            }
             MotionEvent.ACTION_UP -> {
+                mainHandler.removeCallbacks(longPressAction)
+                if (longPressTriggered) {
+                    lastTapAt = 0L
+                    return true
+                }
                 val dx=event.rawX-downX
                 val dy=event.rawY-downY
                 if (dy < -dp(24) && abs(dy) > abs(dx) * 1.15f) {
@@ -175,7 +193,7 @@ class FloatingService : Service() {
                 lastTapAt = 0L
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> {lastTapAt=0L;return true}
+            MotionEvent.ACTION_CANCEL -> { mainHandler.removeCallbacks(longPressAction); lastTapAt=0L; return true }
         }
         return true
     }
