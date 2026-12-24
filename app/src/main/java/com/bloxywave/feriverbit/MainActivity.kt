@@ -31,9 +31,8 @@ class MainActivity : Activity() {
   val custom=card();custom.addView(label("YOUR ISLAND CONTENT",11,true),params(7))
   custom.addView(body("Choose what information appears when it pops open."),params(8))
   option(custom,"Clock","show_clock",true);option(custom,"Weather","show_weather",false)
-  option(custom,"Brand title","show_brand",true);option(custom,"Live indicator","show_live",false)
+  option(custom,"Live indicator","show_live",false)
   option(custom,"Animated visual","show_visual",false);option(custom,"Status message","show_status",false)
-  option(custom,"Open app shortcut","show_open_app",true)
   custom.addView(label("WEATHER LOCATION",10,true),params(8))
   val city=EditText(this).apply{setSingleLine(true);textSize=14f;setTextColor(Color.WHITE);setHintTextColor(0xFF888888.toInt());hint="Enter city, e.g. Dhaka";setPadding(dp(12),dp(8),dp(12),dp(8));background=rounded(Color.BLACK,dp(10),0xFF777777.toInt());setText(prefs.getString("weather_city","Dhaka"))}
   custom.addView(city,LinearLayout.LayoutParams(-1,dp(48)))
