@@ -96,7 +96,7 @@ class KrixAIActivity : Activity() {
         thread {
             var answer: String
             try {
-                val connection = (URL(BuildConfig.KRIX_API_URL).openConnection() as HttpURLConnection).apply {
+                val connection = (URL("https://feriverbit.vercel.app/api/krix/chat").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     connectTimeout = 15000
                     readTimeout = 45000
