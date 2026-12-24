@@ -24,8 +24,8 @@ import kotlin.concurrent.thread
 class KrixAIActivity : Activity() {
     private lateinit var transcript: LinearLayout
     private lateinit var input: EditText
-    private lateinit var send: Button
-    private lateinit var screenButton: Button
+    private lateinit var send: TextView
+    private lateinit var screenButton: TextView
     private val captureRequest = 7102
     private val ink = 0xFFF3F5FA.toInt()
     private val muted = 0xFF9AA3B5.toInt()
