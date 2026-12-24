@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
@@ -36,8 +35,8 @@ class KrixAssistantPanel(
     private val onBack: () -> Unit
 ) : LinearLayout(context) {
     private val ink = 0xFFF3F5FA.toInt()
-    private val muted = 0xFF9AA3B5.toInt()
-    private val accent = 0xFFB8C5FF.toInt()
+    private val muted = 0xFFB8B8B8.toInt()
+    private val accent = Color.WHITE
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var transcript: LinearLayout
     private lateinit var chatScroll: ScrollView
@@ -56,9 +55,9 @@ class KrixAssistantPanel(
         orientation = VERTICAL
         setPadding(dp(15), dp(13), dp(15), dp(14))
         background = GradientDrawable().apply {
-            setColor(0xFF090A0D.toInt())
+            setColor(Color.BLACK)
             cornerRadius = dp(29).toFloat()
-            setStroke(dp(1), 0xFF30394F.toInt())
+            setStroke(dp(1), 0xFF454545.toInt())
         }
         buildUi()
         addMessage("KrixAI", "I'm here. What can I help you with?", false)
@@ -98,7 +97,7 @@ class KrixAssistantPanel(
             gravity = Gravity.CENTER
             setTextColor(0xFF101321.toInt())
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFFD4DCFF.toInt(), 0xFF8498FF.toInt())).apply { shape = GradientDrawable.OVAL }
+                intArrayOf(Color.WHITE, 0xFFE5E5E5.toInt())).apply { shape = GradientDrawable.OVAL }
         }
         header.addView(orb, LayoutParams(dp(38), dp(38)))
         val title = LinearLayout(context).apply {
@@ -123,7 +122,7 @@ class KrixAssistantPanel(
             textSize = 27f
             gravity = Gravity.CENTER
             setTextColor(ink)
-            background = rounded(0xFF171C2A.toInt(), 0xFF2A3145.toInt(), 16)
+            background = rounded(0xFF171717.toInt(), 0xFF454545.toInt(), 16)
             setOnClickListener { onBack() }
         }
         header.addView(back, LayoutParams(dp(38), dp(38)))
@@ -133,7 +132,7 @@ class KrixAssistantPanel(
             text = "●  READY  ·  Ask naturally"
             textSize = 10f
             letterSpacing = .04f
-            setTextColor(0xFF9DDFC0.toInt())
+            setTextColor(Color.WHITE)
             setPadding(dp(3), dp(9), 0, dp(8))
         }
         addView(status)
@@ -174,11 +173,11 @@ class KrixAssistantPanel(
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), dp(5), dp(6), dp(5))
-            background = rounded(0xFF151A27.toInt(), 0xFF30394F.toInt(), 20)
+            background = rounded(Color.BLACK, 0xFF454545.toInt(), 20)
         }
         input = EditText(context).apply {
             hint = "Message KrixAI..."
-            setHintTextColor(0xFF778198.toInt())
+            setHintTextColor(0xFF858585.toInt())
             setTextColor(ink)
             textSize = 14f
             maxLines = 3
@@ -196,7 +195,7 @@ class KrixAssistantPanel(
             gravity = Gravity.CENTER
             setTextColor(0xFF101522.toInt())
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFFD4DCFF.toInt(), 0xFF8FA2FF.toInt())).apply {
+                intArrayOf(Color.WHITE, 0xFFE6E6E6.toInt())).apply {
                 cornerRadius = dp(15).toFloat()
             }
             setOnClickListener { submit() }
@@ -211,7 +210,7 @@ class KrixAssistantPanel(
         gravity = Gravity.CENTER
         setTextColor(ink)
         setPadding(dp(5), dp(7), dp(5), dp(7))
-        background = rounded(0xFF20283C.toInt(), 0xFF343E57.toInt(), 14)
+        background = rounded(0xFF1A1A1A.toInt(), 0xFF484848.toInt(), 14)
         setOnClickListener { action() }
     }
 
@@ -234,9 +233,9 @@ class KrixAssistantPanel(
         text = value
         textSize = 10f
         gravity = Gravity.CENTER
-        setTextColor(0xFFD4DAF0.toInt())
+        setTextColor(Color.WHITE)
         setPadding(dp(10), dp(8), dp(10), dp(8))
-        background = rounded(0xFF151B2A.toInt(), 0xFF2B344B.toInt(), 16)
+        background = rounded(0xFF171717.toInt(), 0xFF444444.toInt(), 16)
         setOnClickListener {
             input.setText(value)
             input.setSelection(input.text.length)
@@ -315,7 +314,7 @@ class KrixAssistantPanel(
                     val value = args.optString("text").take(2000)
                     val dialog = AlertDialog.Builder(context)
                         .setTitle("KrixAI wants to enter text")
-                        .setMessage("Enter this into the currently focused field?\\n\\n$value")
+                        .setMessage("Enter this into the currently focused field?\n\n$value")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Enter") { _, _ ->
                             if (!service.typeText(value)) {
@@ -323,11 +322,11 @@ class KrixAssistantPanel(
                             }
                         }
                         .create()
+                    dialog.show()
                     dialog.window?.setType(
                         if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                         else WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
                     )
-                    dialog.show()
                 }
             }
         }
@@ -338,8 +337,8 @@ class KrixAssistantPanel(
             orientation = VERTICAL
             setPadding(dp(12), dp(9), dp(12), dp(10))
             background = rounded(
-                if (user) 0xFF283451.toInt() else 0xFF171D2A.toInt(),
-                if (user) 0xFF46577F.toInt() else 0xFF2B3448.toInt(),
+                if (user) 0xFF303030.toInt() else 0xFF151515.toInt(),
+                if (user) 0xFF666666.toInt() else 0xFF3A3A3A.toInt(),
                 17
             )
         }
@@ -347,7 +346,7 @@ class KrixAssistantPanel(
             text = if (user) "YOU" else "✦  KRIXAI"
             textSize = 8f
             letterSpacing = .12f
-            setTextColor(if (user) 0xFFC4D0FF.toInt() else accent)
+            setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
         })
         bubble.addView(TextView(context).apply {
@@ -361,8 +360,11 @@ class KrixAssistantPanel(
             bottomMargin = dp(8)
             if (user) gravity = Gravity.END
         }
+        bubble.alpha = 0f
+        bubble.translationY = dp(7).toFloat()
         transcript.addView(bubble, params)
-        chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
+        bubble.animate().alpha(1f).translationY(0f).setDuration(180L).start()
+        chatScroll.post { chatScroll.smoothScrollTo(0, transcript.bottom) }
         return bubble
     }
 
