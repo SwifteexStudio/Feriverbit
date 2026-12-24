@@ -1,4 +1,5 @@
 package com.bloxywave.feriverbit
+
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
@@ -9,57 +10,196 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.*
+
 class MainActivity : Activity() {
- private lateinit var statusText:TextView
- private lateinit var startButton:Button
- private val prefs by lazy { getSharedPreferences("feriverbit_settings", MODE_PRIVATE) }
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=Color.BLACK;window.navigationBarColor=Color.BLACK;buildScreen()}
- override fun onResume(){super.onResume();if(::statusText.isInitialized)refreshPermissionState()}
- private fun buildScreen(){
-  val root=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(34),dp(22),dp(24));setBackgroundColor(Color.BLACK)}
-  val scroll=ScrollView(this);val content=LinearLayout(this).apply{orientation=1}
-  content.addView(label("ANDROID CONTROL SURFACE",11,true),params(16))
-  content.addView(label("FERIVERBIT",34,true),params(7))
-  content.addView(label("A little island. A lot of possibility.",16,false),params(25))
-  val intro=card();intro.addView(label("Your camera island",19,true),params(9))
-  intro.addView(body("Double-tap the island to pop it open or close it. Swipe upward to hide it. The curved island fits around your camera cutout."))
-  content.addView(intro,params(16))
-  val gestures=card();gestures.addView(label("GESTURES",11,true),params(12))
-  gestures.addView(body("Double tap  •  Expand / collapse"),params(8));gestures.addView(body("Swipe up  •  Hide the island"))
-  content.addView(gestures,params(16))
-  val custom=card();custom.addView(label("YOUR ISLAND CONTENT",11,true),params(7))
-  custom.addView(body("Choose what information appears when it pops open."),params(8))
-  option(custom,"Clock","show_clock",true);option(custom,"Weather","show_weather",false)
-  option(custom,"Live indicator","show_live",false)
-  option(custom,"Animated visual","show_visual",false);option(custom,"Status message","show_status",false)
-  custom.addView(label("WEATHER LOCATION",10,true),params(8))
-  val city=EditText(this).apply{setSingleLine(true);textSize=14f;setTextColor(Color.WHITE);setHintTextColor(0xFF888888.toInt());hint="Enter city, e.g. Dhaka";setPadding(dp(12),dp(8),dp(12),dp(8));background=rounded(Color.BLACK,dp(10),0xFF777777.toInt());setText(prefs.getString("weather_city","Dhaka"))}
-  custom.addView(city,LinearLayout.LayoutParams(-1,dp(48)))
-  val save=button("Save weather location");save.setOnClickListener{val v=city.text.toString().trim();if(v.isNotEmpty()){prefs.edit().putString("weather_city",v).apply();statusText.text="Weather location saved: "+v}}
-  custom.addView(save,LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(8)})
-  content.addView(custom,params(16))
-  val lock=card();lock.addView(label("LOCK SCREEN",11,true),params(8))
-  lock.addView(body("Android blocks ordinary overlay windows from appearing above the secure lock screen. FERIVERBIT can show its ongoing notification there if lock-screen notifications are enabled in Android settings."))
-  content.addView(lock,params(16))
-  val perm=card();perm.addView(label("DISPLAY PERMISSION",11,true),params(8))
-  perm.addView(body("Android requires display-over-other-apps permission. Weather needs an internet connection."),params(14))
-  val grant=button("Grant overlay permission");grant.setOnClickListener{openOverlaySettings()};perm.addView(grant,LinearLayout.LayoutParams(-1,dp(50)))
-  content.addView(perm,params(16))
-  statusText=body("Checking permission…");content.addView(statusText,params(12))
-  startButton=button("Launch camera island");startButton.setOnClickListener{if(Settings.canDrawOverlays(this)){val i=Intent(this,FloatingService::class.java);if(Build.VERSION.SDK_INT>=26)startForegroundService(i)else startService(i);statusText.text="Island launched. Double-tap to pop."}else openOverlaySettings()}
-  content.addView(startButton,params(18))
-  content.addView(label("FERIVERBIT  •  CAMERA ISLAND",10,true).apply{gravity=Gravity.CENTER},params(12))
-  scroll.addView(content);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
- }
- private fun option(parent:LinearLayout,title:String,key:String,default:Boolean){val c=CheckBox(this).apply{text=title;textSize=14f;setTextColor(Color.WHITE);buttonTintList=android.content.res.ColorStateList.valueOf(Color.WHITE);isChecked=prefs.getBoolean(key,default);setPadding(0,dp(3),0,dp(3));setOnCheckedChangeListener{_,v->prefs.edit().putBoolean(key,v).apply()}};parent.addView(c,LinearLayout.LayoutParams(-1,dp(42)))}
- private fun refreshPermissionState(){if(!::statusText.isInitialized)return;val ok=Settings.canDrawOverlays(this);statusText.text=if(ok)"Overlay permission ready. Your island can launch." else "Overlay permission is not enabled yet.";startButton.isEnabled=ok;startButton.alpha=if(ok)1f else .55f}
- private fun openOverlaySettings(){if(Build.VERSION.SDK_INT>=23)startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName)))}
- private fun card()=LinearLayout(this).apply{orientation=1;setPadding(dp(16),dp(15),dp(16),dp(15));background=rounded(Color.BLACK,dp(16),0xFF777777.toInt())}
- private fun label(v:String,s:Int,b:Boolean)=TextView(this).apply{text=v;textSize=s.toFloat();setTextColor(Color.WHITE);if(b)setTypeface(typeface,Typeface.BOLD)}
- private fun body(v:String)=TextView(this).apply{text=v;textSize=13f;setTextColor(0xFFCCCCCC.toInt());setLineSpacing(dp(3).toFloat(),1f)}
- private fun button(v:String)=Button(this).apply{text=v;isAllCaps=false;textSize=14f;setTextColor(Color.BLACK);background=rounded(Color.WHITE,dp(13));minHeight=dp(48);stateListAnimator=null}
- private fun rounded(c:Int,r:Int,stroke:Int=Color.TRANSPARENT)=GradientDrawable().apply{setColor(c);cornerRadius=r.toFloat();if(stroke!=Color.TRANSPARENT)setStroke(dp(1),stroke)}
- private fun params(bottom:Int)=LinearLayout.LayoutParams(-1,-2).apply{if(bottom>0)bottomMargin=dp(bottom)}
- private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()
+    private lateinit var overlayStatus: TextView
+    private lateinit var mediaStatus: TextView
+    private lateinit var launchButton: Button
+    private val prefs by lazy { getSharedPreferences("feriverbit_settings", MODE_PRIVATE) }
+    private val ink = 0xFFF4F6FB.toInt()
+    private val muted = 0xFF9AA3B5.toInt()
+    private val accent = 0xFFB8C5FF.toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        buildScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::overlayStatus.isInitialized) refreshStatus()
+    }
+
+    private fun buildScreen() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF08090D.toInt())
+        }
+        val scroll = ScrollView(this).apply { clipToPadding = false }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(30), dp(22), dp(34))
+        }
+
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val mark = TextView(this).apply {
+            text = "◉"
+            textSize = 26f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            background = rounded(0xFF191D2A.toInt(), dp(16))
+        }
+        top.addView(mark, LinearLayout.LayoutParams(dp(52), dp(52)))
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), 0, 0, 0) }
+        heading.addView(label("FERIVERBIT", 21, true, ink))
+        heading.addView(label("A quieter, smarter top bar", 12, false, muted))
+        top.addView(heading)
+        content.addView(top, params(22))
+
+        val hero = card(0xFF171B28.toInt(), 24)
+        hero.addView(label("Your phone, at a glance.", 23, true, ink), params(8))
+        hero.addView(body("A clean camera island with live media controls, useful details and fluid interactions."))
+        val preview = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = rounded(Color.BLACK, dp(28), 0xFF303646.toInt())
+            setPadding(dp(18), dp(11), dp(18), dp(11))
+        }
+        preview.addView(label("●", 11, true, 0xFF1ED760.toInt()))
+        preview.addView(label("     9:41       ", 13, true, ink))
+        preview.addView(label("◖  ◗", 14, true, muted))
+        hero.addView(preview, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(18) })
+        content.addView(hero, params(18))
+
+        val media = card()
+        media.addView(sectionTitle("MEDIA EXPERIENCE"), params(10))
+        media.addView(label("Universal playback", 17, true, ink), params(5))
+        media.addView(body("Show the artwork, track details and playback controls from Spotify and other apps that publish Android media sessions."), params(13))
+        mediaStatus = label("", 12, false, muted)
+        media.addView(mediaStatus, params(10))
+        val access = button("Enable media access")
+        access.setOnClickListener { openMediaSettings() }
+        media.addView(access, buttonParams(10))
+        content.addView(media, params(16))
+
+        val island = card()
+        island.addView(sectionTitle("ISLAND CONTENT"), params(8))
+        island.addView(label("What appears when expanded", 17, true, ink), params(4))
+        island.addView(body("Keep only the information you actually use."), params(9))
+        option(island, "Clock", "show_clock", true)
+        option(island, "Weather", "show_weather", false)
+        val city = EditText(this).apply {
+            setSingleLine(true); textSize = 14f; setTextColor(ink); setHintTextColor(muted)
+            hint = "Weather city"; setPadding(dp(13), dp(8), dp(13), dp(8))
+            background = rounded(0xFF0B0D13.toInt(), dp(12), 0xFF303646.toInt())
+            setText(prefs.getString("weather_city", "Dhaka"))
+        }
+        island.addView(city, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(5) })
+        val save = button("Save location")
+        save.setOnClickListener {
+            val value = city.text.toString().trim()
+            if (value.isNotEmpty()) prefs.edit().putString("weather_city", value).apply()
+            Toast.makeText(this, "Weather location saved", Toast.LENGTH_SHORT).show()
+        }
+        island.addView(save, buttonParams(9))
+        content.addView(island, params(16))
+
+        val permissions = card()
+        permissions.addView(sectionTitle("REQUIRED ACCESS"), params(10))
+        permissions.addView(label("Display over other apps", 16, true, ink), params(4))
+        permissions.addView(body("Allows the island to float above your current app."), params(9))
+        overlayStatus = label("", 12, false, muted)
+        permissions.addView(overlayStatus, params(10))
+        val overlay = button("Display permission")
+        overlay.setOnClickListener { openOverlaySettings() }
+        permissions.addView(overlay, buttonParams(15))
+        permissions.addView(label("Notification access", 16, true, ink), params(7))
+        permissions.addView(body("Reads active media-session information and artwork. Playback controls are sent to the app currently playing."), params(9))
+        val mediaSettings = button("Notification access settings")
+        mediaSettings.setOnClickListener { openMediaSettings() }
+        permissions.addView(mediaSettings, buttonParams(0))
+        content.addView(permissions, params(18))
+
+        launchButton = button("Start FERIVERBIT")
+        launchButton.textSize = 16f
+        launchButton.background = rounded(accent, dp(17))
+        launchButton.setOnClickListener {
+            if (Settings.canDrawOverlays(this)) {
+                val intent = Intent(this, FloatingService::class.java)
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+                Toast.makeText(this, "Island started", Toast.LENGTH_SHORT).show()
+            } else openOverlaySettings()
+        }
+        content.addView(launchButton, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(4) })
+        content.addView(label("FERIVERBIT", 10, true, 0xFF596174.toInt()).apply { gravity = Gravity.CENTER }, params(20))
+
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        refreshStatus()
+    }
+
+    private fun refreshStatus() {
+        val overlay = Settings.canDrawOverlays(this)
+        val media = isMediaAccessEnabled()
+        overlayStatus.text = if (overlay) "Granted · island can appear over apps" else "Not enabled"
+        mediaStatus.text = if (media) "Media access enabled" else "Media access needed for playback controls"
+        launchButton.isEnabled = overlay
+        launchButton.alpha = if (overlay) 1f else .55f
+    }
+
+    private fun isMediaAccessEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: return false
+        return enabled.contains(ComponentName(this, MediaAccessService::class.java).flattenToString())
+    }
+
+    private fun openOverlaySettings() {
+        if (Build.VERSION.SDK_INT >= 23) startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+    }
+
+    private fun openMediaSettings() {
+        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+    }
+
+    private fun option(parent: LinearLayout, title: String, key: String, default: Boolean) {
+        val toggle = Switch(this).apply {
+            text = title; textSize = 14f; setTextColor(ink)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            isChecked = prefs.getBoolean(key, default)
+            setPadding(0, dp(3), 0, dp(3))
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(key, checked).apply() }
+        }
+        parent.addView(toggle, LinearLayout.LayoutParams(-1, dp(48)))
+    }
+
+    private fun card(color: Int = 0xFF11141C.toInt(), radius: Int = 20) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(17), dp(16), dp(17), dp(16))
+        background = rounded(color, dp(radius), 0xFF252B38.toInt())
+    }
+
+    private fun sectionTitle(value: String) = label(value, 10, true, accent).apply { letterSpacing = .12f }
+    private fun label(value: String, size: Int, bold: Boolean, color: Int) = TextView(this).apply {
+        text = value; textSize = size.toFloat(); setTextColor(color)
+        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+    }
+    private fun body(value: String) = TextView(this).apply {
+        text = value; textSize = 13f; setTextColor(muted); setLineSpacing(dp(3).toFloat(), 1f)
+    }
+    private fun button(value: String) = Button(this).apply {
+        text = value; isAllCaps = false; textSize = 14f; setTextColor(Color.BLACK)
+        background = rounded(0xFFE8ECF7.toInt(), dp(13)); minHeight = dp(46); stateListAnimator = null
+    }
+    private fun buttonParams(top: Int) = LinearLayout.LayoutParams(-1, dp(48)).apply { if (top > 0) topMargin = dp(top) }
+    private fun rounded(color: Int, radius: Int, stroke: Int = Color.TRANSPARENT) = GradientDrawable().apply {
+        setColor(color); cornerRadius = radius.toFloat()
+        if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+    }
+    private fun params(bottom: Int) = LinearLayout.LayoutParams(-1, -2).apply { if (bottom > 0) bottomMargin = dp(bottom) }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
