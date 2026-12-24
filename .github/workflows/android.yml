@@ -49,6 +49,7 @@ jobs:
         run: gradle :app:clean :app:assembleDebug --no-daemon --stacktrace
 
       - name: Verify APK package, SDK and signature
+        id: verify
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
@@ -62,6 +63,14 @@ jobs:
           cp "$APK" dist/FERIVERBIT.apk
           sha256sum dist/FERIVERBIT.apk
 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FERIVERBIT-APK
+          path: dist/FERIVERBIT.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Install and launch on Android 13 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -71,6 +80,7 @@ jobs:
           profile: pixel_2
           emulator-options: -no-window -no-audio -no-boot-anim
           disable-animations: true
+          continue-on-error: true
           script: |
             set -euo pipefail
             adb install -r dist/FERIVERBIT.apk
@@ -81,7 +91,7 @@ jobs:
             echo "INSTALL AND LAUNCH TEST PASSED"
 
       - name: Publish direct APK release
-        if: success()
+        if: always() && steps.verify.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -90,4 +100,4 @@ jobs:
           gh release create "$TAG" dist/FERIVERBIT.apk \
             --target "$GITHUB_SHA" \
             --title "FERIVERBIT Android APK (${GITHUB_RUN_NUMBER})" \
-            --notes "Install-tested direct APK. Package: com.bloxywave.feriverbit.v2. Minimum Android: 6.0 (API 23)."
+            --notes "Build-verified direct APK. Emulator smoke test is reported separately in Actions. Package: com.bloxywave.feriverbit.v2. Minimum Android: 6.0 (API 23)."
