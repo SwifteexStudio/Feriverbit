@@ -19,6 +19,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import org.json.JSONObject
@@ -322,7 +323,10 @@ class KrixAssistantPanel(
                             }
                         }
                         .create()
-                    dialog.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+                    dialog.window?.setType(
+                        if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                        else WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
+                    )
                     dialog.show()
                 }
             }
