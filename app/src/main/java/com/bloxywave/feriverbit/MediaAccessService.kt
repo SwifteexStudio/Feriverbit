@@ -28,7 +28,11 @@ class MediaAccessService : NotificationListenerService() {
     }
     private val callback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
-        override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
+        override fun onPlaybackStateChanged(state: PlaybackState?) {
+            publish()
+            mainHandler.removeCallbacks(ticker)
+            if (state?.state == PlaybackState.STATE_PLAYING) mainHandler.post(ticker)
+        }
         override fun onSessionDestroyed() { refreshSessions() }
     }
 
