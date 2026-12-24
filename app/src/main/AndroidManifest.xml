@@ -37,6 +37,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name="com.bloxywave.feriverbit.KrixCapturePermissionActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name="com.bloxywave.feriverbit.KrixAccessibilityService"
             android:label="KrixAI screen interaction"
