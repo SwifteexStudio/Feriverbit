@@ -76,6 +76,7 @@ class MediaAccessService : NotificationListenerService() {
                 current = chosen
                 active?.registerCallback(callback)
             }
+            current = chosen
             publish()
         } catch (_: SecurityException) {
             publishEmpty()
@@ -95,6 +96,10 @@ class MediaAccessService : NotificationListenerService() {
         val art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART)
             ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val artwork = if (art != null && (art.width > 256 || art.height > 256)) {
+            val scale = minOf(256f / art.width, 256f / art.height)
+            Bitmap.createScaledBitmap(art, (art.width * scale).toInt().coerceAtLeast(1), (art.height * scale).toInt().coerceAtLeast(1), true)
+        } else art
         val position = if (state?.state == PlaybackState.STATE_PLAYING && state.lastPositionUpdateTime > 0L)
             state.position + (SystemClock.elapsedRealtime() - state.lastPositionUpdateTime).coerceAtLeast(0L)
         else state?.position ?: 0L
@@ -109,7 +114,7 @@ class MediaAccessService : NotificationListenerService() {
             putExtra("duration", metadata.getLong(MediaMetadata.METADATA_KEY_DURATION))
             putExtra("position", position)
             putExtra("playing", state?.state == PlaybackState.STATE_PLAYING)
-            if (art != null) putExtra("artwork", art)
+            if (artwork != null) putExtra("artwork", artwork)
         }
         sendBroadcast(intent)
     }
