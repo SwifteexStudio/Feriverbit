@@ -1,10 +1,10 @@
-name: FERIVERBIT APK
+name: FERIVERBIT Direct APK
 on:
   workflow_dispatch:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -14,26 +14,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install SDK
-        run: |
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          test -d "$ANDROID_HOME/platforms/android-35"
-          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Build signed universal APK
+      - name: Install Android SDK components
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null || true
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+      - name: Build APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
-      - name: Verify APK
+      - name: Verify and publish direct APK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
-          cp "$APK" FERIVERBIT-v1.7.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FERIVERBIT-v1.7
-          path: FERIVERBIT-v1.7.apk
-          if-no-files-found: error
+          cp "$APK" FERIVERBIT.apk
+          TAG="apk-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$TAG" FERIVERBIT.apk --target "$GITHUB_SHA" --title "FERIVERBIT APK $TAG" --notes "Direct Android APK. Download FERIVERBIT.apk." --latest
