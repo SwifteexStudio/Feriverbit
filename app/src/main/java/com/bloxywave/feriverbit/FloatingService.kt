@@ -88,6 +88,11 @@ class FloatingService : Service() {
         collapsedHeight = geometry[1]
         collapsedX = geometry[2]
         collapsedY = geometry[3]
+        val touchPad = dp(12)
+        collapsedWidth += touchPad * 2
+        collapsedHeight += touchPad
+        collapsedX = max(0, collapsedX - touchPad)
+        root.background = android.graphics.drawable.InsetDrawable(curvedCameraShape(), touchPad, 0, touchPad, touchPad)
         val params = WindowManager.LayoutParams(
             collapsedWidth,
             collapsedHeight,
@@ -162,15 +167,15 @@ class FloatingService : Service() {
             val cutout = wm.currentWindowMetrics.windowInsets.displayCutout
             val rect = cutout?.boundingRects?.maxByOrNull { it.width() * it.height() }
             if (rect != null && rect.width() > 0 && rect.height() > 0) {
-                val width = max(dp(92), rect.width() + dp(48))
-                val height = max(dp(42), rect.height() + dp(22))
+                val width = max(dp(88), rect.width() + dp(38))
+                val height = max(dp(38), rect.height() + dp(12))
                 val x = max(0, rect.centerX() - width / 2)
                 val y = max(0, rect.top - dp(6))
                 return intArrayOf(width, height, x, y)
             }
         } catch (_: Exception) { }
-        val width = dp(154)
-        val height = dp(48)
+        val width = dp(92)
+        val height = dp(42)
         return intArrayOf(width, height, max(0, (screenWidth - width) / 2), 0)
     }
 
@@ -178,13 +183,13 @@ class FloatingService : Service() {
         val prefs=getSharedPreferences("feriverbit_settings",MODE_PRIVATE)
         val scroll=ScrollView(this).apply{isFillViewport=true;clipToPadding=false}
         val box=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(16),dp(20),dp(16));background=GradientDrawable().apply{setColor(Color.BLACK);cornerRadius=dp(28).toFloat();setStroke(dp(1),0xFF777777.toInt())}}
-        val brand=prefs.getBoolean("show_brand",true)
+        val brand=false
         val live=prefs.getBoolean("show_live",false)
         val clockOn=prefs.getBoolean("show_clock",true)
         val weatherOn=prefs.getBoolean("show_weather",false)
         val visualOn=prefs.getBoolean("show_visual",false)
         val statusOn=prefs.getBoolean("show_status",false)
-        val openOn=prefs.getBoolean("show_open_app",true)
+        val openOn=false
         if(brand||live){
             val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
             if(brand)row.addView(label("FERIVERBIT",15,true),LinearLayout.LayoutParams(0,-2,1f))
@@ -273,6 +278,7 @@ class FloatingService : Service() {
         val params = lp ?: return
         if (expanded || animating) return
         expanded = true
+        view.background = pill()
         animating = true
         // Rebuild the expanded content each time so changes made in the app apply immediately.
         view.removeViewAt(1)
@@ -337,6 +343,8 @@ class FloatingService : Service() {
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
                     content.visibility = View.GONE
+                    val pad = dp(12)
+                    view.background = android.graphics.drawable.InsetDrawable(curvedCameraShape(), pad, 0, pad, pad)
                     expanded = false
                     animating = false
                 }
