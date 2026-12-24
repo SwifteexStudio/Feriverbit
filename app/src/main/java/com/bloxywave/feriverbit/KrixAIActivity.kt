@@ -113,7 +113,7 @@ class KrixAIActivity : Activity() {
             var answer: String
             try {
                 val frame = ScreenCaptureService.latestJpeg
-            val endpoint = if (frame != null) "https://feriverbit.vercel.app/api/krix/vision" else "https://feriverbit.vercel.app/api/krix/chat"
+            val endpoint = if (frame != null) "https://feriverbit-bloxywaverbx-1577s-projects.vercel.app/api/krix/vision" else "https://feriverbit-bloxywaverbx-1577s-projects.vercel.app/api/krix/chat"
             val payload = JSONObject().put("message", prompt)
             if (frame != null) payload.put("image", Base64.encodeToString(frame, Base64.NO_WRAP))
             val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
