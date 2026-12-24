@@ -58,91 +58,197 @@ class KrixAIActivity : Activity() {
         super.onDestroy()
     }
 
+    private lateinit var chatScroll: ScrollView
+
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(12))
-            setBackgroundColor(0xFF08090D.toInt())
+            setPadding(dp(20), dp(18), dp(20), dp(14))
+            setBackgroundColor(0xFF080A12.toInt())
         }
-        val header = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            orientation = LinearLayout.HORIZONTAL
-        }
-        val title = TextView(this).apply {
-            text = "KrixAI"
-            textSize = 24f
-            setTextColor(ink)
-            typeface = android.graphics.Typeface.create("sans-serif-medium", 1)
-        }
-        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(Button(this).apply {
-            text = "Close"
-            isAllCaps = false
-            setTextColor(ink)
-            setOnClickListener { finish() }
-        })
-        root.addView(header)
-        root.addView(TextView(this).apply {
-            text = "Gemini assistant · Hold the island for 2 seconds to open"
-            textSize = 12f
-            setTextColor(muted)
-        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val orb = TextView(this).apply {
+            text = "✦"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF101321.toInt())
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFFD4DCFF.toInt(), 0xFF8498FF.toInt())).apply {
+                shape = GradientDrawable.OVAL
+            }
+        }
+        header.addView(orb, LinearLayout.LayoutParams(dp(46), dp(46)))
+        val heading = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        heading.addView(TextView(this).apply {
+            text = "KrixAI"
+            textSize = 23f
+            setTextColor(ink)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+        })
+        heading.addView(TextView(this).apply {
+            text = "YOUR FERIVERBIT ASSISTANT"
+            textSize = 9f
+            letterSpacing = .16f
+            setTextColor(muted)
+        })
+        header.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
+        val close = TextView(this).apply {
+            text = "✕"
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            background = rounded(0xFF171C2A.toInt(), 0xFF2A3145.toInt(), 18)
+            setOnClickListener { finish() }
+        }
+        header.addView(close, LinearLayout.LayoutParams(dp(42), dp(42)))
+        root.addView(header)
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(17), dp(16), dp(17), dp(16))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1B2440.toInt(), 0xFF111827.toInt())).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), 0xFF303D62.toInt())
+            }
+        }
+        val heroTop = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        heroTop.addView(TextView(this).apply {
+            text = "READY WHEN YOU ARE"
+            textSize = 10f
+            letterSpacing = .13f
+            setTextColor(0xFFC5CEFF.toInt())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        heroTop.addView(TextView(this).apply {
+            text = "●  ONLINE"
+            textSize = 9f
+            letterSpacing = .08f
+            setTextColor(0xFF8EE6BC.toInt())
+        })
+        hero.addView(heroTop)
+        hero.addView(TextView(this).apply {
+            text = "What can I help you with?"
+            textSize = 19f
+            setTextColor(ink)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", 0)
+            setPadding(0, dp(8), 0, dp(4))
+        })
+        hero.addView(TextView(this).apply {
+            text = "Ask a question, or let me understand what's on your screen."
+            textSize = 12f
+            setTextColor(0xFFADB7D0.toInt())
+        })
+        root.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18); bottomMargin = dp(12) })
+
+        val permissions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val access = actionButton("⌁  Screen control", 0xFF20283C.toInt()) {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        permissions.addView(access, LinearLayout.LayoutParams(0, dp(46), 1f))
+        screenButton = actionButton("◉  Share screen", 0xFF20283C.toInt()) {
+            toggleScreenCapture()
+        }
+        permissions.addView(screenButton, LinearLayout.LayoutParams(0, dp(46), 1f).apply { leftMargin = dp(9) })
+        root.addView(permissions)
+
+        val chatLabel = TextView(this).apply {
+            text = "CONVERSATION"
+            textSize = 10f
+            letterSpacing = .14f
+            setTextColor(muted)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        root.addView(chatLabel, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(19); bottomMargin = dp(7)
+        })
+
+        chatScroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, dp(3), 0, dp(8))
+        }
         transcript = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(6), 0, dp(12))
+            setPadding(0, 0, 0, dp(8))
         }
-        scroll.addView(transcript)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        chatScroll.addView(transcript)
+        root.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val access = Button(this).apply {
-            text = "Enable screen interaction"
-            isAllCaps = false
-            setTextColor(ink)
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        val quick = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        controls.addView(access, LinearLayout.LayoutParams(-1, dp(46)))
-
-        screenButton = Button(this).apply {
-            isAllCaps = false
-            setTextColor(ink)
-            setOnClickListener { toggleScreenCapture() }
+        fun promptChip(text: String) = TextView(this).apply {
+            this.text = text
+            textSize = 11f
+            setTextColor(0xFFD4DAF0.toInt())
+            gravity = Gravity.CENTER
+            setPadding(dp(11), dp(9), dp(11), dp(9))
+            background = rounded(0xFF151B2A.toInt(), 0xFF2B344B.toInt(), 18)
+            setOnClickListener { input.setText(text); input.setSelection(input.text.length); input.requestFocus() }
         }
-        controls.addView(screenButton, LinearLayout.LayoutParams(-1, dp(46)))
+        quick.addView(promptChip("What's on my screen?"))
+        quick.addView(promptChip("Help me"), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(7) })
+        root.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
 
         val composer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(6), dp(7), dp(6))
+            background = rounded(0xFF151A27.toInt(), 0xFF30394F.toInt(), 22)
         }
         input = EditText(this).apply {
-            hint = "Message KrixAI…"
-            setHintTextColor(muted)
+            hint = "Message KrixAI..."
+            setHintTextColor(0xFF778198.toInt())
             setTextColor(ink)
-            textSize = 15f
+            textSize = 14f
             setSingleLine(false)
             maxLines = 4
             imeOptions = EditorInfo.IME_ACTION_SEND
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setBackgroundColor(0xFF171B25.toInt())
+            setPadding(dp(11), dp(9), dp(8), dp(9))
+            background = null
         }
         composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
-        send = Button(this).apply {
-            text = "Send"
-            isAllCaps = false
-            setTextColor(Color.BLACK)
-            setBackgroundColor(accent)
+        send = TextView(this).apply {
+            text = "➤"
+            textSize = 19f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF101522.toInt())
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFFD4DCFF.toInt(), 0xFF8FA2FF.toInt())).apply {
+                cornerRadius = dp(16).toFloat()
+            }
             setOnClickListener { submit() }
         }
-        composer.addView(send, LinearLayout.LayoutParams(dp(76), dp(50)).apply {
-            leftMargin = dp(8)
-        })
-        controls.addView(composer, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(8)
-        })
-        root.addView(controls)
+        composer.addView(send, LinearLayout.LayoutParams(dp(48), dp(46)))
+        root.addView(composer)
         setContentView(root)
+    }
+
+    private fun rounded(color: Int, stroke: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), stroke)
+    }
+
+    private fun actionButton(label: String, color: Int, action: () -> Unit) = TextView(this).apply {
+        text = label
+        textSize = 11f
+        gravity = Gravity.CENTER
+        setTextColor(ink)
+        background = rounded(color, 0xFF343E57.toInt(), 15)
+        setOnClickListener { action() }
     }
 
     private fun submit() {
@@ -262,25 +368,34 @@ class KrixAIActivity : Activity() {
     }
 
     private fun addMessage(author: String, message: String, user: Boolean) {
-        val card = LinearLayout(this).apply {
+        val bubble = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(11), dp(14), dp(11))
-            setBackgroundColor(if (user) 0xFF20283A.toInt() else 0xFF151922.toInt())
+            setPadding(dp(15), dp(11), dp(15), dp(12))
+            background = if (user) rounded(0xFF283451.toInt(), 0xFF46577F.toInt(), 19)
+                else rounded(0xFF171D2A.toInt(), 0xFF2B3448.toInt(), 19)
         }
-        card.addView(TextView(this).apply {
-            text = author
-            textSize = 11f
-            setTextColor(accent)
+        bubble.addView(TextView(this).apply {
+            text = if (user) "YOU" else "✦  KRIXAI"
+            textSize = 9f
+            letterSpacing = .12f
+            setTextColor(if (user) 0xFFC4D0FF.toInt() else accent)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
-        card.addView(TextView(this).apply {
+        bubble.addView(TextView(this).apply {
             text = message
-            textSize = 15f
+            textSize = 14f
             setTextColor(ink)
-            setPadding(0, dp(4), 0, 0)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(5), 0, 0)
         })
-        transcript.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(9)
-        })
+        val params = LinearLayout.LayoutParams(
+            if (user) (resources.displayMetrics.widthPixels * .82f).toInt() else -1, -2
+        ).apply {
+            bottomMargin = dp(10)
+            if (user) gravity = Gravity.END
+        }
+        transcript.addView(bubble, params)
+        if (::chatScroll.isInitialized) chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
