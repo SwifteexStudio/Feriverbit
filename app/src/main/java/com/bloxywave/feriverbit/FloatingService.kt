@@ -131,7 +131,9 @@ class FloatingService : Service() {
             collapsedWidth,
             collapsedHeight,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             android.graphics.PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -440,7 +442,14 @@ class FloatingService : Service() {
         view.clipToOutline = true
         // The expanded ScrollView must receive gestures itself. A parent touch listener
         // here would consume swipes before scrolling and taps before buttons can click.
-        view.setOnTouchListener(null)
+        // Outside taps are delivered as ACTION_OUTSIDE; normal touches continue to
+        // the ScrollView and its buttons without being consumed by this listener.
+        view.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                collapse()
+                true
+            } else false
+        }
         animating = true
         // Rebuild the expanded content each time so changes made in the app apply immediately.
         view.removeViewAt(1)
@@ -527,15 +536,22 @@ class FloatingService : Service() {
             )
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(this, "feriverbit_island")
+            Notification.Builder(this, "feriverbit_service")
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        builder.setContentTitle("Island active")
-            .setContentText("Tap to expand")
+        // Android requires a foreground-service notification while this overlay
+        // service is running. Keep it silent and minimized instead of removing it.
+        builder.setContentTitle("FERIVERBIT")
+            .setContentText("Running")
             .setOngoing(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setShowWhen(false)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(Notification.PRIORITY_MIN)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setVisibility(Notification.VISIBILITY_SECRET)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
         if (pendingIntent != null) builder.setContentIntent(pendingIntent)
         return builder.build()
@@ -544,9 +560,9 @@ class FloatingService : Service() {
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
-                "feriverbit_island",
-                "FERIVERBIT camera island",
-                NotificationManager.IMPORTANCE_LOW
+                "feriverbit_service",
+                "FERIVERBIT background service",
+                NotificationManager.IMPORTANCE_MIN
             ).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
