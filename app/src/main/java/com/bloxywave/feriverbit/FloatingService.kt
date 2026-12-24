@@ -42,8 +42,15 @@ class FloatingService : Service() {
     private var lp: WindowManager.LayoutParams? = null
     private var expanded = false
     private var animating = false
+    private var assistantMode = false
     private var downX = 0f
     private var downY = 0f
+    private var longPressTriggered = false
+    private val longPressAction = Runnable {
+        longPressTriggered = true
+        assistantMode = true
+        if (expanded) replaceExpandedContent() else expand()
+    }
     private var lastTapAt = 0L
     private var lastTapX = 0f
     private var lastTapY = 0f
@@ -159,8 +166,30 @@ class FloatingService : Service() {
 
     private fun handleGesture(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; return true }
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.rawX
+                downY = event.rawY
+                longPressTriggered = false
+                mainHandler.removeCallbacks(longPressAction)
+                mainHandler.postDelayed(longPressAction, 2000L)
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                // Finger drift on a small edge-to-edge island is common.
+                // Use a density-aware touch slop with generous tolerance so tiny
+                // movements do not silently cancel the two-second hold.
+                val holdSlop = dp(28)
+                if (abs(event.rawX - downX) > holdSlop || abs(event.rawY - downY) > holdSlop) {
+                    mainHandler.removeCallbacks(longPressAction)
+                }
+                return true
+            }
             MotionEvent.ACTION_UP -> {
+                mainHandler.removeCallbacks(longPressAction)
+                if (longPressTriggered) {
+                    lastTapAt = 0L
+                    return true
+                }
                 val dx=event.rawX-downX
                 val dy=event.rawY-downY
                 if (dy < -dp(24) && abs(dy) > abs(dx) * 1.15f) {
@@ -175,7 +204,7 @@ class FloatingService : Service() {
                 lastTapAt = 0L
                 return true
             }
-            MotionEvent.ACTION_CANCEL -> {lastTapAt=0L;return true}
+            MotionEvent.ACTION_CANCEL -> { mainHandler.removeCallbacks(longPressAction); lastTapAt=0L; return true }
         }
         return true
     }
@@ -249,6 +278,13 @@ class FloatingService : Service() {
     }
 
     private fun expandedPanel(): View {
+        if (assistantMode) {
+            mediaSlot = null
+            return KrixAssistantPanel(this) {
+                assistantMode = false
+                replaceExpandedContent()
+            }
+        }
         val prefs = getSharedPreferences("feriverbit_settings", MODE_PRIVATE)
         val scroll = ScrollView(this).apply {
             isFillViewport = true
@@ -320,6 +356,28 @@ class FloatingService : Service() {
         // Do not make the content container clickable: it would steal taps from controls.
         scroll.addView(box)
         return scroll
+    }
+
+    private fun replaceExpandedContent() {
+        val view = island ?: return
+        if (!expanded || animating || view.childCount < 2) return
+        view.removeViewAt(1)
+        val content = expandedPanel().apply {
+            alpha = 1f
+            visibility = View.VISIBLE
+        }
+        view.addView(content, FrameLayout.LayoutParams(-1, -1))
+        val params = lp ?: return
+        params.height = if (assistantMode) {
+            minOf(dp(560), (resources.displayMetrics.heightPixels - dp(88)).coerceAtLeast(dp(220)))
+        } else dp(300)
+        params.flags = if (assistantMode) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        params.y = dp(8)
+        try { wm.updateViewLayout(view, params) } catch (_: Exception) { }
     }
 
     private fun panelCard() = LinearLayout(this).apply {
@@ -476,6 +534,9 @@ class FloatingService : Service() {
         val view = island ?: return
         val params = lp ?: return
         if (expanded || animating) return
+        if (assistantMode) {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        }
         expanded = true
         view.background = panelShape()
         view.clipToOutline = true
@@ -502,7 +563,9 @@ class FloatingService : Service() {
         val startX = params.x
         val startY = params.y
         val endWidth = (screenWidthPx() - dp(28)).coerceAtLeast(dp(240))
-        val endHeight = dp(300)
+        val endHeight = if (assistantMode) {
+            minOf(dp(560), (resources.displayMetrics.heightPixels - dp(88)).coerceAtLeast(dp(220)))
+        } else dp(300)
         val endX = ((screenWidthPx() - endWidth) / 2).coerceAtLeast(0)
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 360
@@ -556,7 +619,9 @@ class FloatingService : Service() {
                     view.background = android.graphics.drawable.InsetDrawable(curvedCameraShape(), pad, 0, pad, pad)
                     view.clipToOutline = false
                     view.setOnTouchListener { _, event -> handleGesture(event) }
+                    params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                     expanded = false
+                    assistantMode = false
                     animating = false
                 }
             })
