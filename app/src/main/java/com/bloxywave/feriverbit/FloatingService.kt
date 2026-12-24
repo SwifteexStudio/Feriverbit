@@ -176,16 +176,7 @@ class FloatingService : Service() {
 
         if (Build.VERSION.SDK_INT >= 28) {
             try {
-                val cutout = if (Build.VERSION.SDK_INT >= 30) {
-                    metrics?.windowInsets?.displayCutout
-                } else {
-                    @Suppress("DEPRECATION")
-                    wm.defaultDisplay?.let { display ->
-                        val window = android.graphics.Rect()
-                        display.getRectSize(window)
-                        null
-                    }
-                }
+                val cutout = metrics?.windowInsets?.displayCutout
 
                 // Prefer the top-edge cutout. A camera hole can be narrower than the
                 // full notch, so center the island on the cutout's actual bounding box.
