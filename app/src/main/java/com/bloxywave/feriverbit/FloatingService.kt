@@ -174,7 +174,11 @@ class FloatingService : Service() {
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (abs(event.rawX - downX) > slop || abs(event.rawY - downY) > slop) {
+                // Finger drift on a small edge-to-edge island is common.
+                // Use a density-aware touch slop with generous tolerance so tiny
+                // movements do not silently cancel the two-second hold.
+                val holdSlop = dp(28)
+                if (abs(event.rawX - downX) > holdSlop || abs(event.rawY - downY) > holdSlop) {
                     mainHandler.removeCallbacks(longPressAction)
                 }
                 return true
