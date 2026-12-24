@@ -119,9 +119,9 @@ class FloatingService : Service() {
         val geometry = cameraGeometry()
         collapsedWidth = geometry[0]
         collapsedHeight = geometry[1]
-        // Use CENTER_HORIZONTAL for the overlay itself. This avoids mixing
-        // DisplayCutout coordinates with Gravity.START window coordinates.
-        collapsedX = 0
+        // Position the overlay with absolute screen coordinates. Using CENTER_HORIZONTAL
+        // together with cutout-aware window coordinates can introduce OEM-specific drift.
+        collapsedX = ((screenWidthPx() - collapsedWidth) / 2).coerceAtLeast(0)
         collapsedY = geometry[3]
         val touchPad = dp(12)
         collapsedWidth += touchPad * 2
@@ -136,8 +136,8 @@ class FloatingService : Service() {
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             android.graphics.PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            x = 0
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = collapsedX
             y = collapsedY
             if (Build.VERSION.SDK_INT >= 30) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -197,7 +197,7 @@ class FloatingService : Service() {
         override fun getOpacity():Int=android.graphics.PixelFormat.TRANSLUCENT
     }
 
-    // Returns width, height, x and y for an island centered on the physical camera cutout.
+    // Returns width, height, x and y. The island itself is centered on the display.
     // DisplayCutout rectangles are the source of truth; screen-centering is only a fallback.
     private fun cameraGeometry(): IntArray {
         val metrics = if (Build.VERSION.SDK_INT >= 30) {
@@ -225,9 +225,8 @@ class FloatingService : Service() {
                     val width = max(dp(104), rect.width() + dp(42))
                         .coerceAtMost(screenWidth)
                     val height = max(dp(42), rect.height() + dp(14))
-                    val cameraCenterX = screenLeft + rect.centerX()
-                    val x = (cameraCenterX - width / 2)
-                        .coerceIn(0, max(0, screenLeft + screenWidth - width))
+                    val x = (screenLeft + (screenWidth - width) / 2)
+                        .coerceAtLeast(0)
                     val y = max(0, screenTop + rect.top - dp(4))
                     return intArrayOf(width, height, x, y)
                 }
@@ -241,6 +240,12 @@ class FloatingService : Service() {
         val height = dp(44)
         val x = screenLeft + (screenWidth - width) / 2
         return intArrayOf(width, height, max(0, x), max(0, screenTop))
+    }
+
+    private fun screenWidthPx(): Int = if (Build.VERSION.SDK_INT >= 30) {
+        wm.currentWindowMetrics.bounds.width()
+    } else {
+        resources.displayMetrics.widthPixels
     }
 
     private fun expandedPanel(): View {
@@ -259,6 +264,40 @@ class FloatingService : Service() {
             setPadding(dp(14), dp(14), dp(14), dp(16))
             background = GradientDrawable().apply { setColor(0xFF090A0D.toInt()); cornerRadius = dp(30).toFloat(); setStroke(dp(1), 0xFF252832.toInt()) }
         }
+        // Compact, polished panel header keeps the expanded island visually anchored.
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), 0, dp(2), dp(4))
+        }
+        val statusDot = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xFF8B9CFF.toInt())
+            }
+        }
+        header.addView(statusDot, LinearLayout.LayoutParams(dp(7), dp(7)))
+        header.addView(label("FERIVERBIT", 11, true).apply {
+            letterSpacing = .12f
+            setTextColor(0xFFE7EAF3.toInt())
+            setPadding(dp(8), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        val liveTag = TextView(this).apply {
+            text = "LIVE"
+            textSize = 9f
+            letterSpacing = .08f
+            gravity = Gravity.CENTER
+            setTextColor(0xFFB9C3FF.toInt())
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            background = GradientDrawable().apply {
+                setColor(0xFF20263A.toInt())
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), 0xFF343D5B.toInt())
+            }
+        }
+        header.addView(liveTag)
+        box.addView(header, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+
         mediaSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         box.addView(mediaSlot, LinearLayout.LayoutParams(-1, -2))
         refreshMediaCard()
@@ -462,9 +501,9 @@ class FloatingService : Service() {
         val startHeight = params.height
         val startX = params.x
         val startY = params.y
-        val endWidth = resources.displayMetrics.widthPixels - dp(28)
-        val endHeight = dp(276)
-        val endX = 0
+        val endWidth = (screenWidthPx() - dp(28)).coerceAtLeast(dp(240))
+        val endHeight = dp(300)
+        val endX = ((screenWidthPx() - endWidth) / 2).coerceAtLeast(0)
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 360
             interpolator = DecelerateInterpolator()
