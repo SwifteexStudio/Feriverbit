@@ -295,7 +295,41 @@ class FloatingService : Service() {
         if (!mediaAvailable) return
         val spotify = mediaPackage.contains("spotify", ignoreCase = true)
         val accent = if (spotify) 0xFF1ED760.toInt() else 0xFFB8C5FF.toInt()
-        val card = panelCard()
+        // Artwork becomes a softly blurred, dimmed backdrop behind the player controls.
+        // Keep the foreground controls crisp and readable over the image.
+        val card = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(0xFF141720.toInt())
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), 0xFF343B49.toInt())
+            }
+            clipToOutline = true
+        }
+        if (mediaArtwork != null) {
+            val backdrop = ImageView(this).apply {
+                setImageBitmap(mediaArtwork)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                alpha = 0.58f
+                if (Build.VERSION.SDK_INT >= 31) {
+                    setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                        dp(22).toFloat(), dp(22).toFloat(), android.graphics.Shader.TileMode.CLAMP
+                    ))
+                }
+            }
+            card.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
+        }
+        val shade = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xB9090D16.toInt(), 0xE6090B12.toInt(), 0xF5090A0D.toInt())
+            )
+        }
+        card.addView(shade, FrameLayout.LayoutParams(-1, -1))
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(13), dp(15), dp(13))
+        }
+        card.addView(content, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val art = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -310,7 +344,7 @@ class FloatingService : Service() {
         info.addView(label(mediaTitle, 15, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         info.addView(label(mediaArtist, 12, false).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFF9BA3B4.toInt()); setPadding(0, dp(4), 0, 0) })
         top.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(top)
+        content.addView(top)
         val progress = SeekBar(this).apply {
             max = 1000
             progress = if (mediaDuration > 0) ((mediaPosition.toFloat() / mediaDuration) * 1000).toInt().coerceIn(0, 1000) else 0
@@ -319,7 +353,7 @@ class FloatingService : Service() {
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF414653.toInt())
             thumbTintList = android.content.res.ColorStateList.valueOf(accent)
         }
-        card.addView(progress, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(8) })
+        content.addView(progress, LinearLayout.LayoutParams(-1, dp(22)).apply { topMargin = dp(8) })
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) }
         fun control(glyph: String, size: Float, action: String, primary: Boolean = false) {
             val v = TextView(this).apply {
@@ -333,10 +367,10 @@ class FloatingService : Service() {
         control("⏮", 21f, "previous")
         control(if (mediaPlaying) "Ⅱ" else "▶", 22f, "play_pause", true)
         control("⏭", 21f, "next")
-        card.addView(controls)
+        content.addView(controls)
         val appName = if (spotify) "Spotify" else mediaPackage.substringAfterLast('.').replaceFirstChar { it.uppercase() }
-        card.addView(label(appName, 10, true).apply { setTextColor(accent); gravity = Gravity.END; setPadding(0, dp(3), 0, 0) })
-        slot.addView(card)
+        content.addView(label(appName, 10, true).apply { setTextColor(accent); gravity = Gravity.END; setPadding(0, dp(3), 0, 0) })
+        slot.addView(card, LinearLayout.LayoutParams(-1, -2))
     }
 
     private fun label(value:String,size:Int,bold:Boolean)=TextView(this).apply{text=value;textSize=size.toFloat();setTextColor(Color.WHITE);if(bold)typeface=Typeface.create("sans-serif-medium",Typeface.BOLD)}
